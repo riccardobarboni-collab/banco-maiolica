@@ -1,0 +1,2460 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Banco Maiolica</title>
+<script>
+/* =====================================================================
+   DATI DEL BANCO MAIOLICA  (si possono correggere a mano)
+   ---------------------------------------------------------------------
+   Unità: millimetri.
+   Coordinate (come nei disegni 1:1): vista dall'alto, x da sinistra a
+   destra, y dal retro (y = 0) verso il davanti, z dal fondo verso l'alto.
+   Origine: angolo sinistro del retro, sul piano del fondo.
+
+   FORI: u, v = centro del foro nelle coordinate della faccia
+     coperchio, fondo:  u = x, v = y
+     retro, davanti:    u = x, v = z (altezza dal fondo)
+     sinistra, destra:  u = y, v = z
+   forma 'cerchio' (d = diametro) o 'rettangolo' (larg lungo u, alt lungo v,
+   raggio degli angoli). provvisorio: true = da rifare dopo le misure.
+   segue: etichetta del pezzo che il foro segue (il foro si sposta col pezzo).
+
+   LIBRERIA: ogni pezzo è fatto di forme semplici, in un suo sistema locale
+   (stesse direzioni della scocca, boccole verso il retro = -y):
+     { tipo:'scatola', l, p, h, x, y, z }        l lungo x, p lungo y, h lungo z;
+                                                 x,y,z = angolo minimo
+     { tipo:'cilindro', d, lung, asse, x, y, z } asse '+z' '-z' '+y' '-y' '+x' '-x';
+                                                 x,y,z = centro della base
+     ruolo: 'corpo' (predefinito, conta negli ingombri), 'albero', 'boccola'
+            (attraversano coperchio o parete e non contano negli urti).
+   misure: 'stima' | 'venditore' (dati del negozio) | 'calibro' (misurate).
+   link: indirizzo della pagina dove è stato comprato (anche più d'uno, separati da spazi o a capo).
+   appeso: null | 'sotto' (sotto il coperchio) | 'sopra' (sopra il coperchio).
+
+   DISPOSIZIONE: x, y = angolo verso retro e sinistra dell'ingombro;
+     sottoForo / sopraForo: centrato sotto / sopra il foro del coperchio;
+     dietroForo: contro la parete, con la boccola nel foro;
+     sopra: impilato e centrato sul pezzo con quell'etichetta.
+   ===================================================================== */
+window.DATI_MAIOLICA = (function () {
+  const ZRETRO = 16; // altezza dei fori del retro: metà altezza (32 / 2) finché non misuro
+
+  const cerchio = (nome, faccia, d, u, v, extra) => Object.assign({ nome, faccia, forma: 'cerchio', d, u, v }, extra || {});
+  const rett = (nome, faccia, larg, alt, raggio, u, v, extra) => Object.assign({ nome, faccia, forma: 'rettangolo', larg, alt, raggio, u, v }, extra || {});
+
+  // ---------- Modulo comandi (disegno v5) ----------
+  const foriComandi = [
+    cerchio('Encoder 1', 'coperchio', 7, 22, 46, { segue: 'Encoder 1' }),
+    cerchio('Encoder 2', 'coperchio', 7, 109, 46, { segue: 'Encoder 2' }),
+    rett('Aux 1', 'coperchio', 10, 10, 1.2, 51, 46),
+    rett('Aux 2', 'coperchio', 10, 10, 1.2, 80, 46),
+    cerchio('Manopola 1', 'coperchio', 7, 22, 80),
+    cerchio('Manopola 2', 'coperchio', 7, 51, 80),
+    cerchio('Manopola 3', 'coperchio', 7, 80, 80),
+    cerchio('Manopola 4', 'coperchio', 7, 109, 80),
+    rett('Finestra OLED 1', 'coperchio', 30, 15, 1, 36.5, 20),
+    rett('Finestra OLED 2', 'coperchio', 30, 15, 1, 94.5, 20),
+    cerchio('Pedale', 'retro', 9.5, 10, ZRETRO),
+    cerchio('In', 'retro', 9.5, 27, ZRETRO),
+    cerchio('Out', 'retro', 9.5, 44, ZRETRO),
+    cerchio('Cuffie', 'retro', 6, 58, ZRETRO),
+    cerchio('MIDI in', 'retro', 6, 69, ZRETRO),
+    cerchio('MIDI out', 'retro', 6, 80, ZRETRO),
+    rett('USB-C', 'retro', 9, 3.5, 1.5, 92, ZRETRO, { provvisorio: true }), // con Delock 87824: circa 21,5 x 12,5, viti a 28
+    cerchio('Accensione', 'retro', 12, 105.5, ZRETRO),
+    rett('USB 1 / USB 2', 'retro', 13, 15, 1, 121.5, ZRETRO, { provvisorio: true }), // due prolunghe USB-A, da rifare
+  ];
+
+  // ---------- Modulo tasti: 24 fori quadrati 15 x 15, passo 17 ----------
+  // i numeri sono l'angolo del quadrato verso retro e sinistra; il centro è + 7,5
+  const LATO = 15, PASSO = 17, X0 = 6;
+  const bianchi = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+  const neri = [[0, 'Do#'], [1, 'Re#'], [3, 'Fa#'], [4, 'Sol#'], [5, 'La#']];
+  const tasto = (nome, xa, ya) => rett(nome, 'coperchio', LATO, LATO, 1.2, xa + LATO / 2, ya + LATO / 2);
+  const foriTasti = [];
+  bianchi.forEach((n, i) => foriTasti.push(tasto(n + '4', X0 + PASSO * i, 68)));
+  neri.forEach(([k, n]) => foriTasti.push(tasto(n + '4', X0 + PASSO * k + 8.5, 51)));
+  bianchi.forEach((n, i) => foriTasti.push(tasto(n + '5', X0 + PASSO * i, 34)));
+  neri.forEach(([k, n]) => foriTasti.push(tasto(n + '5', X0 + PASSO * k + 8.5, 17)));
+  foriTasti.push(rett('Micro-USB Pico', 'retro', 9, 3.5, 1, 64.5, ZRETRO, { provvisorio: true }));
+
+  const scocche = [
+    { id: 'comandi', nome: 'Modulo comandi', ox: 0,
+      guscio: { larg: 130, prof: 100, alt: 32, pareti: 2, coperchio: 2, raggio: 6 },
+      fondo: { modo: 'sotto', segue: true, larg: 130, prof: 100, spess: 2, raggio: 6 },
+      fori: foriComandi },
+    { id: 'tasti', nome: 'Modulo tasti', ox: 145,
+      guscio: { larg: 129, prof: 100, alt: 32, pareti: 2, coperchio: 2, raggio: 6 },
+      fondo: { modo: 'sotto', segue: true, larg: 129, prof: 100, spess: 2, raggio: 6 },
+      fori: foriTasti },
+  ];
+
+  // ---------- Libreria dei pezzi ----------
+  const box = (l, p, h, x = 0, y = 0, z = 0, ruolo) => ({ tipo: 'scatola', l, p, h, x, y, z, ruolo: ruolo || 'corpo' });
+  const cil = (d, lung, asse, x, y, z, ruolo) => ({ tipo: 'cilindro', d, lung, asse, x, y, z, ruolo: ruolo || 'corpo' });
+  const libreria = [
+    { id: 'nano', nome: 'Waveshare CM4-NANO-A', breve: 'Nano', negozio: 'Kubii', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#2f7d4f', appeso: null,
+      note: 'una USB-C, una USB-A', forme: [box(55, 40, 8)] },
+    { id: 'cm4', nome: 'Compute Module 4', breve: 'CM4', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#3f9a5a', appeso: null,
+      note: 'si impila sulla Nano; pila Nano + CM4 + dissipatore circa 14-15', forme: [box(55, 40, 5)] },
+    { id: 'dissipatore', nome: 'Dissipatore CM4', breve: 'Dissipatore', negozio: 'Melopero', qta: 1, stato: 'ordinato', misure: 'venditore', colore: '#9aa3ad', appeso: null,
+      note: 'sul CM4', forme: [box(17, 17, 6)] },
+    { id: 'hifiberry', nome: 'HiFiBerry DAC+ ADC Pro', breve: 'HiFiBerry', negozio: 'reichelt', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#2b5fa8', appeso: null,
+      note: 'RCA tolte', forme: [box(65, 56, 12)] },
+    { id: 'pico_p', nome: 'Pico 2 con piedini (pannello)', breve: 'Pico pannello', negozio: 'Melopero', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#4caf50', appeso: null,
+      note: 'misure coi piedini', forme: [box(51, 21, 12)] },
+    { id: 'pico_t', nome: 'Pico 2 senza piedini (tasti)', breve: 'Pico tasti', negozio: 'Kubii', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#4caf50', appeso: null,
+      note: 'micro-USB su un lato corto', forme: [box(51, 21, 4)] },
+    { id: 'oled', nome: 'OLED Adafruit 938 1,3"', breve: 'OLED', negozio: 'Melopero, Robot Italy', qta: 2, stato: 'ordinato', misure: 'stima', colore: '#22303c', appeso: 'sotto',
+      note: 'fori a 27; finestra visibile circa 30 x 15; appeso al coperchio', forme: [box(35, 35, 5)] },
+    { id: 'encoder', nome: 'Encoder 12 mm con pulsante', breve: 'Encoder', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'stima', colore: '#55606b', appeso: 'sotto',
+      note: 'appeso al coperchio, foro 7', forme: [box(13, 13, 7), cil(6, 15, '+z', 6.5, 6.5, 7, 'albero')] },
+    { id: 'pot', nome: 'Potenziometro 10 kΩ T18, 16 mm', breve: 'Pot', negozio: '—', qta: 4, stato: 'da comprare', misure: 'stima', colore: '#6b7684', appeso: 'sotto',
+      note: 'appeso al coperchio, foro 7', forme: [cil(16, 10, '+z', 8, 8, 0), cil(6, 15, '+z', 8, 8, 10, 'albero')] },
+    { id: 'pomello', nome: 'Pomello T18', breve: 'Pomello', negozio: 'Melopero', qta: 4, stato: 'ordinato', misure: 'stima', colore: '#eeeeee', appeso: 'sopra',
+      note: 'sopra il coperchio; 3 bianchi, 1 rosso', forme: [cil(15, 15, '+z', 7.5, 7.5, 0)] },
+    { id: 'pulsante', nome: 'Pulsante 6 x 6 x 7 THT', breve: 'Pulsante', negozio: 'Futura', qta: 30, stato: 'ordinato', misure: 'venditore', colore: '#333333', appeso: null,
+      note: '24 tasti + Aux 1, Aux 2 + 4 di scorta', forme: [box(6, 6, 7)] },
+    { id: 'piastrella', nome: 'Piastrella tasto', breve: 'Piastrella', negozio: 'da stampare', qta: 24, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
+      note: 'perno Ø 4', forme: [box(15, 15, 5), cil(4, 3, '-z', 7.5, 7.5, 0, 'albero')] },
+    { id: 'millefori', nome: 'Millefori 150 x 90', breve: 'Millefori', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'venditore', colore: '#c8a35a', appeso: null,
+      note: 'da tagliare (basetta tasti 125 x 84)', forme: [box(150, 90, 1.6)] },
+    { id: 'jack635', nome: 'Jack 6,35 stereo Neutrik NR-J6HF', breve: 'Jack', negozio: 'reichelt', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#3a3a3a', appeso: null,
+      note: 'Pedale, In, Out', forme: [box(14, 28, 15), cil(9.5, 10, '-y', 7, 0, 7.5, 'boccola')] },
+    { id: 'minijack', nome: 'Minijack 3,5 da pannello', breve: 'Minijack', negozio: 'Futura', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#505050', appeso: null,
+      note: 'Cuffie, MIDI in, MIDI out', forme: [box(8, 14, 10), cil(6, 7, '-y', 4, 0, 5, 'boccola')] },
+    { id: 'accensione', nome: 'Pulsante di accensione 12 mm', breve: 'Accensione', negozio: 'Futura', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#8c8c8c', appeso: null,
+      note: '', forme: [box(17.6, 14, 17.6), cil(12, 8, '-y', 8.8, 0, 8.8, 'boccola')] },
+    { id: 'usba', nome: 'Prolunga USB-A da pannello 25 cm', breve: 'USB-A', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'stima', colore: '#1e5aa8', appeso: null,
+      note: 'USB 1, USB 2; flangia da misurare', forme: [box(13, 18, 15)] },
+    { id: 'usbc', nome: 'Prolunga USB-C da pannello (Delock 87824)', breve: 'USB-C', negozio: '—', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#1e5aa8', appeso: null,
+      note: 'va nella USB-C della Nano; flangia circa 21,5 x 12,5, viti a 28', forme: [box(21.5, 15, 12.5)] },
+    { id: 'hub', nome: 'Hub USB FE1.1s', breve: 'Hub USB', negozio: '—', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#3b6e8f', appeso: null,
+      note: '', forme: [box(30, 20, 5)] },
+    { id: 'cuffie', nome: 'Modulo cuffie TDA1308', breve: 'Mod. cuffie', negozio: '—', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#7a4f9a', appeso: null,
+      note: '', forme: [box(20, 20, 5)] },
+    { id: 'mux', nome: 'Breakout 74HC4051 SparkFun', breve: '74HC4051', negozio: 'Melopero', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#c0392b', appeso: null,
+      note: '', forme: [box(20, 18, 3)] },
+    { id: 'opto', nome: '6N138 + zoccolo 8 poli', breve: '6N138', negozio: 'reichelt', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#222222', appeso: null,
+      note: '', forme: [box(10, 8, 8)] },
+    { id: 'distanziale', nome: 'Distanziale M2,5 nylon', breve: 'Distanziale', negozio: 'Melopero', qta: 20, stato: 'ordinato', misure: 'venditore', colore: '#f2f2f2', appeso: null,
+      note: 'Ø 5 x altezza a scelta (6, 10, 12…)', forme: [cil(5, 10, '+z', 2.5, 2.5, 0)] },
+  ];
+
+  // ---------- Disposizione iniziale (disegno v5 "dentro") ----------
+  const disposizione = {
+    comandi: [
+      { pezzo: 'hifiberry', x: 3, y: 30, nome: 'HiFiBerry' },
+      { pezzo: 'nano', x: 71, y: 31, nome: 'Nano' },
+      { pezzo: 'cm4', sopra: 'Nano', nome: 'CM4' },
+      { pezzo: 'dissipatore', sopra: 'CM4', nome: 'Dissipatore' },
+      { pezzo: 'oled', sottoForo: 'Finestra OLED 1', nome: 'OLED 1' },
+      { pezzo: 'oled', sottoForo: 'Finestra OLED 2', nome: 'OLED 2' },
+      { pezzo: 'encoder', sottoForo: 'Encoder 1', nome: 'Encoder 1' },
+      { pezzo: 'encoder', sottoForo: 'Encoder 2', nome: 'Encoder 2' },
+      { pezzo: 'pulsante', sottoForo: 'Aux 1', nome: 'Aux 1' },
+      { pezzo: 'pulsante', sottoForo: 'Aux 2', nome: 'Aux 2' },
+      { pezzo: 'pot', sottoForo: 'Manopola 1', nome: 'Pot 1' },
+      { pezzo: 'pot', sottoForo: 'Manopola 2', nome: 'Pot 2' },
+      { pezzo: 'pot', sottoForo: 'Manopola 3', nome: 'Pot 3' },
+      { pezzo: 'pot', sottoForo: 'Manopola 4', nome: 'Pot 4' },
+      { pezzo: 'pomello', sopraForo: 'Manopola 1', scostamento: 2, nome: 'Pomello 1' },
+      { pezzo: 'pomello', sopraForo: 'Manopola 2', scostamento: 2, nome: 'Pomello 2' },
+      { pezzo: 'pomello', sopraForo: 'Manopola 3', scostamento: 2, nome: 'Pomello 3' },
+      { pezzo: 'pomello', sopraForo: 'Manopola 4', scostamento: 2, nome: 'Pomello 4' },
+      { pezzo: 'jack635', dietroForo: 'Pedale', nome: 'Jack Pedale' },
+      { pezzo: 'jack635', dietroForo: 'In', nome: 'Jack In' },
+      { pezzo: 'jack635', dietroForo: 'Out', nome: 'Jack Out' },
+      { pezzo: 'minijack', dietroForo: 'Cuffie', nome: 'Minijack Cuffie' },
+      { pezzo: 'minijack', dietroForo: 'MIDI in', nome: 'Minijack MIDI in' },
+      { pezzo: 'minijack', dietroForo: 'MIDI out', nome: 'Minijack MIDI out' },
+      { pezzo: 'accensione', dietroForo: 'Accensione', nome: 'Accensione' },
+      { pezzo: 'usba', dietroForo: 'USB 1 / USB 2', nome: 'USB 1' },
+    ],
+    tasti: [
+      // Pico senza piedini sul fondo, ruotato con la micro-USB verso il retro, centrato sul suo foro (x 64,5)
+      { pezzo: 'pico_t', x: 54, y: 2, rz: 90, nome: 'Pico tasti' },
+    ],
+  };
+  // un pulsante sotto ogni tasto e una piastrella nel foro (il fondo della piastrella al filo
+  // del sotto del coperchio: scostamento -2 = - spessore del coperchio)
+  for (const f of foriTasti) if (f.faccia === 'coperchio') {
+    disposizione.tasti.push({ pezzo: 'pulsante', sottoForo: f.nome, nome: 'Pulsante ' + f.nome });
+    disposizione.tasti.push({ pezzo: 'piastrella', sopraForo: f.nome, scostamento: -2, nome: 'Piastrella ' + f.nome });
+  }
+
+  // ---------- Sostegni di base: pezzi stampati a parte (livello «Sostegni») ----------
+  // tipo: rialzo | ripiano | colonnine ...; sotto: il pezzo (o i pezzi) da tenere sollevati.
+  // L'altezza si calcola: arriva a toccare il pezzo. Misure dei sostegni = proposte, non misure.
+  const sostegni = {
+    comandi: [
+      ...['Jack Pedale', 'Jack In', 'Jack Out', 'Minijack Cuffie', 'Minijack MIDI in', 'Minijack MIDI out', 'Accensione', 'USB 1']
+        .map(n => ({ tipo: 'blocco', sotto: n, nome: 'Rialzo ' + n })),
+      // i pulsanti Aux stanno sotto il coperchio: una colonna dal fondo li tiene premuti contro i fori
+      // i pulsanti Aux stanno sopra HiFiBerry e CM4: una staffa pende dal coperchio e li regge da sotto
+      { tipo: 'ripiano', sotto: 'Aux 1', nome: 'Staffa Aux 1', attacco: 'coperchio', margine: 5, param: { gamba: 4, gambe: 2 } },
+      { tipo: 'ripiano', sotto: 'Aux 2', nome: 'Staffa Aux 2', attacco: 'coperchio', margine: 5, param: { gamba: 4, gambe: 2 } },
+    ],
+    tasti: [
+      // un ripiano unico sotto i 24 pulsanti: piano di 2 mm su gambe, alto fino al fondo dei pulsanti
+      // 4 gambe per lato: quella in mezzo cadrebbe sul Pico
+      { tipo: 'ripiano', sotto: foriTasti.filter(f => f.faccia === 'coperchio').map(f => 'Pulsante ' + f.nome), nome: 'Ripiano tasti', margine: 2, param: { gambe: 4 } },
+    ],
+  };
+
+  return { scocche, libreria, disposizione, sostegni };
+})();
+/* ===================== FINE DEI DATI ===================== */
+</script>
+
+<style>
+  :root {
+    --sfondo: #f3f1ec; --pannello: #fbfaf7; --bordo: #d9d4c9; --testo: #2a2a2a; --tenue: #777;
+    --blu: #1f4e9a; --blu2: #e6eefb; --giallo: #f5c400; --rosso: #c62828; --arancio: #ff7a00;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; color: var(--testo); background: var(--sfondo); }
+  #app { display: grid; grid-template-columns: var(--sx, 430px) minmax(0, 1fr) var(--dx, 300px); grid-template-rows: auto 1fr; height: 100vh; }
+  #barra { grid-column: 1 / 4; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 10px; background: #fff; border-bottom: 1px solid var(--bordo); }
+  #barra h1 { font-size: 15px; margin: 0 8px 0 0; color: var(--blu); letter-spacing: .5px; }
+  .gruppo { display: flex; gap: 3px; align-items: center; }
+  .gruppo > span.t { color: var(--tenue); margin-right: 2px; }
+  button { font: inherit; padding: 3px 8px; border: 1px solid var(--bordo); background: #fff; border-radius: 4px; cursor: pointer; }
+  button:hover { background: var(--blu2); }
+  button.attivo { background: var(--blu); color: #fff; border-color: var(--blu); }
+  button.piccolo { padding: 1px 5px; font-size: 12px; }
+  button.pericolo:hover { background: #fde4e4; }
+  aside { overflow: auto; background: var(--pannello); border-right: 1px solid var(--bordo); }
+  #dx { border-right: 0; border-left: 1px solid var(--bordo); padding: 8px 10px; }
+  #schede { display: flex; position: sticky; top: 0; background: var(--pannello); border-bottom: 1px solid var(--bordo); z-index: 2; }
+  #schede button { flex: 1; border: 0; border-radius: 0; padding: 7px 4px; background: transparent; }
+  #schede button.attivo { background: transparent; color: var(--blu); border-bottom: 2px solid var(--blu); font-weight: 600; }
+  #contenutoSx { padding: 8px 10px; }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--blu); margin: 14px 0 6px; border-bottom: 1px solid var(--bordo); padding-bottom: 2px; }
+  h3:first-child { margin-top: 2px; }
+  .riga { display: grid; grid-template-columns: 128px 58px 1fr 24px; gap: 4px; align-items: center; margin: 3px 0; }
+  .riga.senza { grid-template-columns: 128px 1fr; }
+  .riga label { color: #444; }
+  .riga input[type=range] { width: 100%; }
+  .riga .u { color: var(--tenue); font-size: 11px; }
+  input[type=text], select, textarea { font: inherit; padding: 2px 4px; border: 1px solid var(--bordo); border-radius: 3px; background: #fff; }
+  input.num { width: 100%; text-align: right; }
+  input:disabled, select:disabled { background: #eee; color: #888; }
+  .info { background: var(--blu2); border-radius: 4px; padding: 6px 8px; margin: 6px 0; }
+  .info b { color: var(--blu); }
+  .tenue { color: var(--tenue); font-size: 12px; }
+  .bottoni { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  table.fori { border-collapse: collapse; font-size: 12px; width: 100%; }
+  table.fori th { text-align: left; font-weight: 600; color: #555; padding: 2px; border-bottom: 1px solid var(--bordo); background: var(--pannello); }
+  table.fori td { padding: 1px; border-bottom: 1px solid #eee; }
+  table.fori input[type=text] { width: 100%; padding: 1px 2px; }
+  table.fori input.n { width: 34px; text-align: right; }
+  table.fori select { padding: 0; font-size: 12px; max-width: 66px; }
+  table.fori tr.sel td { background: #fff1e0; }
+  table.fori tr.prov td:first-child { box-shadow: inset 3px 0 var(--giallo); }
+  .carta { border: 1px solid var(--bordo); border-radius: 5px; padding: 5px 7px; margin: 5px 0; background: #fff; }
+  .carta[draggable=true] { cursor: grab; }
+  .carta.sel { border-color: var(--arancio); box-shadow: 0 0 0 2px var(--arancio); background: #fff7ee; }
+  .carta .link a, .info .link a { color: var(--blu); margin-right: 8px; word-break: break-all; }
+  .carta .tit { display: flex; gap: 6px; align-items: center; }
+  .carta .tit b { flex: 1; }
+  .camp { width: 14px; height: 14px; border-radius: 3px; border: 1px solid #0003; flex: none; }
+  .badge { font-size: 10px; padding: 0 4px; border-radius: 3px; background: #eee; color: #555; white-space: nowrap; }
+  .badge.stima { background: #fff3c4; color: #7a5b00; border: 1px dashed #c9a400; }
+  .badge.calibro { background: #dcf3e0; color: #1d6b2c; }
+  .badge.dacomprare { background: #fde4e4; color: #9a1f1f; }
+  .badge.arrivato { background: #dcf3e0; color: #1d6b2c; }
+  .conta { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .conta.pieno { color: var(--rosso); }
+  .editor { margin-top: 6px; border-top: 1px dashed var(--bordo); padding-top: 4px; }
+  .forma { border: 1px solid #eee; border-radius: 4px; padding: 3px; margin: 3px 0; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: 12px; }
+  .forma input.n { width: 40px; text-align: right; }
+  .lista-el { padding: 3px 6px; border-radius: 3px; cursor: pointer; display: flex; gap: 5px; align-items: center; }
+  .lista-el:hover { background: var(--blu2); }
+  .lista-el.sel { background: #fff1e0; }
+  .lista-el .x { color: var(--rosso); font-weight: 700; }
+  #vista { position: relative; overflow: hidden; background: #e9e6df; }
+  #sx { grid-column: 1; grid-row: 2; } #vista { grid-column: 2; grid-row: 2; } #dx { grid-column: 3; grid-row: 2; }
+  aside.chiuso { display: none; }
+  .maniglia { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 16px; height: 54px; padding: 0; border-radius: 0 6px 6px 0; opacity: .75; font-size: 13px; line-height: 1; }
+  .maniglia:hover { opacity: 1; }
+  #manSx { left: 0; border-left: 0; }
+  #manDx { right: 0; border-right: 0; border-radius: 6px 0 0 6px; }
+  #moduli label { white-space: nowrap; }
+  #vista canvas { display: block; position: absolute; inset: 0; }
+  #stato { position: absolute; left: 8px; bottom: 8px; right: 8px; pointer-events: none; display: flex; justify-content: space-between; gap: 8px; align-items: flex-end; }
+  #messaggio { background: #fffffff0; border: 1px solid var(--bordo); border-radius: 4px; padding: 4px 8px; max-width: 60%; pointer-events: auto; }
+  #messaggio:empty { display: none; }
+  #aiuto { color: #555; font-size: 11px; background: #ffffffc0; border-radius: 4px; padding: 3px 6px; text-align: right; }
+  #quotaInfo { position: absolute; top: 8px; left: 8px; background: #fff; border: 1px solid var(--arancio); border-radius: 4px; padding: 4px 8px; display: none; }
+  .conflitto { color: var(--rosso); }
+  .ok { color: #1d6b2c; }
+  .spiega { font-size: 11px; color: #555; background: #f6f4ef; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.1/build/index.module.js",
+    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.19/build/index.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <header id="barra">
+    <h1>Banco Maiolica</h1>
+    <div class="gruppo"><span class="t">Vista</span>
+      <button data-vista="alto">Alto</button><button data-vista="davanti">Davanti</button><button data-vista="retro">Retro</button>
+      <button data-vista="sinistra">Fianco sx</button><button data-vista="destra">Fianco dx</button><button data-vista="prospettiva">Prospettiva</button>
+      <button id="bCentra" title="Centra sulla scocca attiva">Centra</button>
+    </div>
+    <div class="gruppo"><span class="t">Pannelli</span>
+      <button id="bPSx" title="Pannello sinistro: largo, stretto, nascosto">◧ Sx</button><button id="bPDx" title="Pannello destro: normale, stretto, nascosto">Dx ◨</button><button id="bPieno" title="Nasconde o rimette i due pannelli (tasto F)">⛶ Pieno</button>
+    </div>
+    <div class="gruppo" id="moduli"></div>
+    <div class="gruppo"><button id="bQuota" title="Clic su due punti: distanza in mm (Esc per uscire)">📏 Quota</button></div>
+    <div class="gruppo"><button id="bAnnulla" title="Ctrl+Z">↶ Annulla</button><button id="bRipeti" title="Ctrl+Y">↷ Ripeti</button></div>
+    <div class="gruppo"><span class="t">Griglia</span>
+      <button data-passo="0.5">0,5</button><button data-passo="1">1</button><button data-passo="5">5</button>
+      <label title="I pezzi trascinati restano dentro la scocca"><input type="checkbox" id="cDentro"> tieni dentro</label>
+    </div>
+    <div class="gruppo"><span class="t">File</span>
+      <button id="bSalva" title="Ctrl+S. La prima volta sceglie il file (es. in OneDrive); poi ogni modifica si salva lì">Salva</button><button id="bSalvaCome" title="Salva in un altro file e collega quello">Salva come…</button><button id="bApri" title="Apre un progetto JSON e lo collega">Apri</button><span id="statoFile"></span>
+      <button id="bCsv">CSV fori</button><button id="bPng">PNG</button><button id="bLista">Lista pezzi</button><button id="bStl">STL</button>
+      <button id="bReset" class="pericolo" title="Torna ai preset del file">Ricomincia</button>
+      <input type="file" id="fApri" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <aside id="sx">
+    <nav id="schede">
+      <button data-scheda="scocca">Scocca</button><button data-scheda="fori">Fori</button>
+      <button data-scheda="libreria">Libreria</button><button data-scheda="sistemati">Sistemati</button>
+    </nav>
+    <div id="contenutoSx"></div>
+  </aside>
+  <main id="vista">
+    <button id="manSx" class="maniglia" title="Pannello sinistro: largo, stretto, nascosto">‹</button>
+    <button id="manDx" class="maniglia" title="Pannello destro: normale, stretto, nascosto">›</button>
+    <div id="quotaInfo"></div>
+    <div id="stato"><div id="messaggio"></div>
+      <div id="aiuto">Clic: seleziona · trascina un foro per spostarlo · frecce 0,1 mm (Maiusc: passo griglia) · PagSu/PagGiù: z<br>
+        T sposta / R ruota (Maiusc: rotazione libera) · F pannelli sì/no · Canc elimina · Ctrl+Z / Ctrl+Y · Esc deseleziona</div>
+    </div>
+  </main>
+  <aside id="dx"><div id="selezione"></div></aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { STLExporter } from 'three/addons/exporters/STLExporter.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+let CSG = null;
+try { CSG = await import('three-bvh-csg'); } catch (e) { console.warn('three-bvh-csg non caricato', e); }
+
+const V = THREE.Vector3;
+const DEG = Math.PI / 180, RAD = 180 / Math.PI;
+const CHIAVE = 'banco_maiolica_v1';
+const clona = o => JSON.parse(JSON.stringify(o));
+const uid = () => Math.random().toString(36).slice(2, 9);
+const r3 = n => Math.round(n * 1000) / 1000;
+const fmt = (n, dec = 2) => (Math.round(n * 10 ** dec) / 10 ** dec).toLocaleString('it-IT');
+const fmtIn = n => String(r3(n)).replace('.', ',');
+const leggiNum = s => parseFloat(String(s).replace(',', '.'));
+const FACCE = ['coperchio', 'retro', 'davanti', 'sinistra', 'destra', 'fondo'];
+const SPIEGA_FACCIA = {
+  coperchio: 'u = x (da sinistra), v = y (dal retro)', fondo: 'u = x (da sinistra), v = y (dal retro)',
+  retro: 'u = x (come vista dall\'alto), v = z (altezza dal fondo)', davanti: 'u = x (come vista dall\'alto), v = z (altezza dal fondo)',
+  sinistra: 'u = y (dal retro), v = z (altezza dal fondo)', destra: 'u = y (dal retro), v = z (altezza dal fondo)',
+};
+const ASSI = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] };
+const STATI = ['ordinato', 'arrivato', 'da comprare', 'da stampare'];
+const MISURE = { stima: 'stima', venditore: 'dati del venditore', calibro: 'misurate col calibro' };
+
+/* ----- supporti stampati: fanno parte del fondo o del guscio e finiscono nello STL -----
+   Sono pezzi sistemati con un campo «sup» (parametri) al posto del riferimento alla libreria.
+   appeso: 'fondo' = nasce dal pavimento interno; 'sotto' = pende dal sotto del coperchio.
+   regge: id del pezzo che il supporto tiene: l'altezza si adatta da sola fino a toccarlo
+   e il supporto si sposta insieme al pezzo. */
+const SUPPORTI = {
+  colonnina: { nome: 'Colonnina', spiega: 'per tenere una scheda: la scheda appoggia sopra, il foro è per la vite', param: { d: 6, foro: 2.2, h: 6 } },
+  blocco: { nome: 'Rialzo', spiega: 'blocchetto pieno: alza una presa, un modulo, una basetta', param: { l: 10, p: 10, h: 6 } },
+  costola: { nome: 'Costola', spiega: 'parete sottile: ferma un bordo o separa due zone', param: { l: 20, spess: 1.6, h: 6 } },
+  squadretta: { nome: 'Squadretta', spiega: 'appoggio a L: la scheda appoggia sul gradino e il bordino la ferma di lato', param: { l: 15, p: 6, h: 6, spess: 1.6, bordo: 2.5 } },
+  ripiano: { nome: 'Ripiano', spiega: 'piano su gambe: regge tanti pezzi insieme (i pulsanti dei tasti, una millefori)', param: { l: 60, p: 40, h: 20, spess: 2, gamba: 6, gambe: 0 } },
+  guida: { nome: 'Guida a U', spiega: 'fessura che tiene il bordo di una scheda in piedi (o di una basetta)', param: { l: 15, h: 8, spess: 1.6, fessura: 1.8 } },
+};
+const PARAM_SUP = { gamba: 'Gambe (lato)', gambe: 'Gambe per lato (0 = da sé)', d: 'Diametro', foro: 'Foro (0 = pieno)', h: 'Altezza', l: 'Lunghezza (x)', p: 'Profondità (y)', spess: 'Spessore', bordo: 'Bordino sopra', fessura: 'Fessura' };
+const COLORE_SUP = '#e39b4b';
+function formeSupporto(sp, inGiu) {
+  const P = Object.assign({}, SUPPORTI[sp.tipo]?.param, sp);
+  const h = Math.max(0.2, P.h);
+  let f;
+  switch (sp.tipo) {
+    case 'colonnina': f = P.foro > 0 && P.foro < P.d - 0.4
+      ? [{ tipo: 'tubo', d: P.d, foro: P.foro, lung: h, asse: '+z', x: P.d / 2, y: P.d / 2, z: 0 }]
+      : [{ tipo: 'cilindro', d: P.d, lung: h, asse: '+z', x: P.d / 2, y: P.d / 2, z: 0 }]; break;
+    case 'costola': f = [{ tipo: 'scatola', l: P.l, p: P.spess, h, x: 0, y: 0, z: 0 }]; break;
+    case 'squadretta': f = [{ tipo: 'scatola', l: P.l, p: P.p, h, x: 0, y: 0, z: 0 },
+      { tipo: 'scatola', l: P.l, p: P.spess, h: P.bordo, x: 0, y: 0, z: h }]; break;
+    case 'ripiano': {
+      const g = Math.min(P.gamba, P.l / 2, P.p / 2), hs = Math.min(P.spess, h);
+      f = [{ tipo: 'scatola', l: P.l, p: P.p, h: hs, x: 0, y: 0, z: h - hs }];
+      if (h - hs > 0.01) {
+        const nx = P.gambe >= 2 ? Math.round(P.gambe) : Math.max(2, Math.ceil(P.l / 60) + 1), ny = Math.max(2, Math.ceil(P.p / 60) + 1);
+        for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+          if (i > 0 && i < nx - 1 && j > 0 && j < ny - 1) continue; // solo sul bordo
+          f.push({ tipo: 'scatola', l: g, p: g, h: h - hs, x: (P.l - g) * i / (nx - 1), y: (P.p - g) * j / (ny - 1), z: 0 });
+        }
+      }
+      break;
+    }
+    case 'guida': f = [{ tipo: 'scatola', l: P.l, p: P.spess, h, x: 0, y: 0, z: 0 },
+      { tipo: 'scatola', l: P.l, p: P.spess, h, x: 0, y: P.spess + P.fessura, z: 0 }]; break;
+    default: f = [{ tipo: 'scatola', l: P.l, p: P.p, h, x: 0, y: 0, z: 0 }];
+  }
+  f.forEach(x => x.ruolo = 'corpo');
+  if (inGiu) { // pende dal coperchio: si capovolge in z
+    const top = Math.max(...f.map(x => x.z + (x.tipo === 'scatola' ? x.h : x.lung)));
+    f.forEach(x => { if (x.tipo === 'scatola') x.z = top - x.z - x.h; else { x.z = top - x.z; x.asse = '-z'; } });
+  }
+  return f;
+}
+// la «definizione» di un pezzo sistemato: la sua voce di libreria, o una finta per i supporti
+function defDi(p) {
+  if (!p.sup) return S.libreria.find(l => l.id === p.lib);
+  const t = SUPPORTI[p.sup.tipo] || SUPPORTI.blocco;
+  return { id: null, nome: t.nome + ' stampata', breve: t.nome, colore: inSostegni(p) ? COLORE_SUP : COLORE_UNITO, misure: 'stampato', appeso: null, note: t.spiega, stampato: true, forme: formeSupporto(p.sup, p.appeso === 'sotto') };
+}
+const eSupporto = p => !!p.sup;
+// livello «Sostegni»: pezzo stampato a parte che poggia sul fondo; gli altri supporti sono uniti al fondo o al guscio
+const COLORE_UNITO = '#a9a397';
+const inSostegni = p => !!p.sup && p.livello === 'sostegni';
+const dove = p => inSostegni(p) ? 'sostegni' : p.appeso === 'sotto' ? 'guscio' : 'fondo';
+const appesoCoperchio = p => p.appeso === 'sotto' || p.appeso === 'sopra';
+
+/* ======================= STATO ======================= */
+let S = null;            // il progetto (si salva in JSON)
+let sel = null;          // { tipo:'pezzo', id } | { tipo:'foro', id, scocca }
+let scheda = 'scocca';
+const storia = { lista: [], i: -1 };
+
+const scocca = id => S.scocche.find(s => s.id === id);
+const attiva = () => scocca(S.vista.attiva) || S.scocche[0];
+const libDi = id => S.libreria.find(l => l.id === id);
+const pezzo = id => S.pezzi.find(p => p.id === id);
+const pezziDi = s => S.pezzi.filter(p => p.scocca === s.id);
+const foro = (s, id) => s.fori.find(f => f.id === id);
+const pavimento = s => s.fondo.spess;
+const sottoCoperchio = s => s.guscio.alt - s.guscio.coperchio;
+const nomePezzo = p => p.etichetta || (defDi(p)?.breve) || '?';
+
+function sistemaForo(f) {
+  return Object.assign({ id: uid(), nome: 'Foro', faccia: 'coperchio', forma: 'cerchio', d: 7, larg: 10, alt: 10, raggio: 1, u: 20, v: 20, provvisorio: false, segue: null }, f);
+}
+function sistemaLib(l) {
+  return Object.assign({ id: uid(), nome: 'Pezzo', breve: '', negozio: '', link: '', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#888888', appeso: null, note: '', forme: [] }, l);
+}
+function vistaPredefinita() {
+  return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true };
+}
+
+function statoIniziale() {
+  const D = window.DATI_MAIOLICA;
+  S = { versione: 1, scocche: [], libreria: D.libreria.map(l => sistemaLib(clona(l))), pezzi: [], vista: vistaPredefinita() };
+  for (const p of D.scocche) aggiungiPreset(p.id);
+  S.vista.attiva = S.scocche[0].id;
+  return S;
+}
+
+function aggiungiPreset(idPreset) {
+  const D = window.DATI_MAIOLICA;
+  const pr = D.scocche.find(s => s.id === idPreset);
+  const s = clona(pr);
+  if (S.scocche.some(x => x.id === s.id)) { s.id = s.id + '_' + uid(); s.nome += ' (2)'; }
+  if (S.scocche.length) s.ox = Math.max(...S.scocche.map(x => x.ox + x.guscio.larg)) + 15;
+  s.fori = s.fori.map(f => sistemaForo(f));
+  S.scocche.push(s);
+  const segui = s.fori.filter(f => f.segue).map(f => [f, f.segue]);
+  s.fori.forEach(f => f.segue = null);
+  for (const voce of (D.disposizione[idPreset] || [])) piazza(s, voce);
+  for (const [f, et] of segui) { const p = pezziDi(s).find(q => q.etichetta === et); if (p) f.segue = p.id; }
+  normalizza(s);
+  sostegniBase(s, idPreset);
+  return s;
+}
+
+function piazza(s, voce) {
+  const L = libDi(voce.pezzo);
+  if (!L) { console.warn('pezzo sconosciuto', voce.pezzo); return; }
+  const p = { id: uid(), lib: L.id, scocca: s.id, etichetta: voce.nome || null, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: voce.rz || 0,
+    appeso: voce.appeso !== undefined ? voce.appeso : L.appeso, scost: voce.scostamento || 0, sopra: null, bloccato: false };
+  S.pezzi.push(p);
+  const fNome = voce.sottoForo || voce.sopraForo || voce.dietroForo;
+  const f = fNome ? s.fori.find(x => x.nome === fNome) : null;
+  if (fNome && !f) console.warn('foro sconosciuto', fNome);
+  if (f && (voce.sottoForo || voce.sopraForo)) {
+    p.appeso = voce.sottoForo ? 'sotto' : 'sopra';
+    centraAsseSu(p, f.faccia, f.u, f.v);
+    zAppeso(p);
+  } else if (f && voce.dietroForo) {
+    p.appeso = null;
+    orientaVerso(p, f.faccia);
+    controParete(p, f);
+  } else if (voce.sopra) {
+    const base = pezziDi(s).find(q => q.etichetta === voce.sopra);
+    if (base) impilaSu(p, base);
+  } else {
+    p.x = voce.x || 0; p.y = voce.y || 0;
+    if (voce.z !== undefined) p.z = voce.z; else { p.z = 0; const g = geoPezzo(p); p.z += pavimento(s) - g.cmin.z; }
+    if (p.appeso) zAppeso(p);
+  }
+  return p;
+}
+
+// mette i sostegni di base del preset (salta quelli che ci sono già, per etichetta); torna quanti ne ha messi
+function sostegniBase(s, idPreset) {
+  const D = window.DATI_MAIOLICA;
+  let n = 0;
+  for (const v of ((D.sostegni || {})[idPreset] || [])) {
+    if (pezziDi(s).some(x => x.etichetta === v.nome)) continue;
+    const nomi = [].concat(v.sotto);
+    const qs = nomi.map(nm => pezziDi(s).find(x => x.etichetta === nm)).filter(Boolean);
+    if (!qs.length) continue;
+    const gs = qs.map(geoPezzo), m = v.margine || 0;
+    const mn = new V(Math.min(...gs.map(g => g.cmin.x)) - m, Math.min(...gs.map(g => g.cmin.y)) - m, 0);
+    const mx = new V(Math.max(...gs.map(g => g.cmax.x)) + m, Math.max(...gs.map(g => g.cmax.y)) + m, 0);
+    const r = nuovoSupporto(v.tipo, s, v.attacco || 'fondo');
+    r.etichetta = v.nome;
+    Object.assign(r.sup, v.param || {});
+    if ('l' in r.sup) r.sup.l = r3(mx.x - mn.x);
+    if ('p' in r.sup) r.sup.p = r3(mx.y - mn.y);
+    // regge il più basso (l'altezza arriva lì)
+    let q0 = qs[0], z0 = gs[0].cmin.z; gs.forEach((g, i) => { if (g.cmin.z < z0) { z0 = g.cmin.z; q0 = qs[i]; } });
+    r.regge = q0.id; if (qs.length > 1) r.molti = true; // regge tanti pezzi: non segue uno solo
+    centraSu(r, (mn.x + mx.x) / 2, (mn.y + mx.y) / 2);
+    n++;
+  }
+  normalizza(s);
+  return n;
+}
+
+/* ======================= GEOMETRIA DEI PEZZI (coordinate utente) ======================= */
+function bboxForma(f) {
+  if (f.tipo === 'cilindro' || f.tipo === 'tubo') {
+    const d = ASSI[f.asse] || ASSI['+z'], r = f.d / 2;
+    const a = [f.x, f.y, f.z], b = [f.x + d[0] * f.lung, f.y + d[1] * f.lung, f.z + d[2] * f.lung];
+    const mn = [], mx = [];
+    for (let i = 0; i < 3; i++) { if (d[i] !== 0) { mn[i] = Math.min(a[i], b[i]); mx[i] = Math.max(a[i], b[i]); } else { mn[i] = a[i] - r; mx[i] = a[i] + r; } }
+    return { min: new V(...mn), max: new V(...mx) };
+  }
+  return { min: new V(f.x, f.y, f.z), max: new V(f.x + f.l, f.y + f.p, f.z + f.h) };
+}
+function unione(bbs) {
+  const mn = new V(Infinity, Infinity, Infinity), mx = new V(-Infinity, -Infinity, -Infinity);
+  for (const b of bbs) { mn.min(b.min); mx.max(b.max); }
+  if (!bbs.length) { mn.set(0, 0, 0); mx.set(1, 1, 1); }
+  return { min: mn, max: mx };
+}
+function modello(L) {
+  const bb = L.forme.map(f => Object.assign({ f }, bboxForma(f)));
+  const full = unione(bb);
+  const cb = bb.filter(b => (b.f.ruolo || 'corpo') === 'corpo');
+  const corpo = cb.length ? unione(cb) : full;
+  const c = full.min.clone().add(full.max).multiplyScalar(0.5);
+  return {
+    c,
+    fullH: full.max.clone().sub(full.min).multiplyScalar(0.5),
+    corpoC: corpo.min.clone().add(corpo.max).multiplyScalar(0.5).sub(c),
+    corpoH: corpo.max.clone().sub(corpo.min).multiplyScalar(0.5),
+  };
+}
+function matRot(rx, ry, rz) {
+  return new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx * DEG, ry * DEG, rz * DEG, 'XYZ')));
+}
+function absMul(R, h) {
+  const e = R.elements.map(Math.abs);
+  return new V(e[0] * h.x + e[3] * h.y + e[6] * h.z, e[1] * h.x + e[4] * h.y + e[7] * h.z, e[2] * h.x + e[5] * h.y + e[8] * h.z);
+}
+const pulisci = v => { v.x = Math.round(v.x * 1e6) / 1e6; v.y = Math.round(v.y * 1e6) / 1e6; v.z = Math.round(v.z * 1e6) / 1e6; return v; };
+
+// tutto in coordinate della scocca (utente), senza esploso
+function geoPezzo(p) {
+  const L = defDi(p), M = modello(L), R = matRot(p.rx, p.ry, p.rz);
+  const fullH = pulisci(absMul(R, M.fullH));
+  const centro = new V(p.x, p.y, p.z).add(fullH);
+  const cc = pulisci(M.corpoC.clone().applyMatrix3(R)).add(centro);
+  const ch = pulisci(absMul(R, M.corpoH));
+  // riquadro di ogni forma del corpo (per gli urti: una guida a U non «tocca» la scheda nella fessura)
+  const scatole = L.forme.filter(f => (f.ruolo || 'corpo') === 'corpo').map(f => {
+    const b = bboxForma(f);
+    const c = pulisci(b.min.clone().add(b.max).multiplyScalar(0.5).sub(M.c).applyMatrix3(R)).add(centro);
+    const h = pulisci(absMul(R, b.max.clone().sub(b.min).multiplyScalar(0.5)));
+    return { min: c.clone().sub(h), max: c.clone().add(h) };
+  });
+  const assi = L.forme.filter(f => f.tipo === 'cilindro' && f.ruolo && f.ruolo !== 'corpo').map(f => ({
+    ruolo: f.ruolo,
+    base: pulisci(new V(f.x, f.y, f.z).sub(M.c).applyMatrix3(R)).add(centro),
+    dir: pulisci(new V(...(ASSI[f.asse] || ASSI['+z'])).applyMatrix3(R)),
+  }));
+  return { L, M, R, centro, fullH, min: centro.clone().sub(fullH), max: centro.clone().add(fullH),
+    cc, cmin: cc.clone().sub(ch), cmax: cc.clone().add(ch), assi, scatole };
+}
+function sposta(p, d) { p.x = r3(p.x + d.x); p.y = r3(p.y + d.y); p.z = r3(p.z + d.z); }
+function figliDi(p) { return S.pezzi.filter(q => q.sopra === p.id); }
+// chi si sposta insieme a p: i pezzi impilati sopra e i supporti che lo reggono
+function seguaci(p) { return S.pezzi.filter(q => (q.sopra === p.id && !appesoCoperchio(q)) || (q.regge === p.id && !q.molti)); }
+function spostaConFigli(p, d, visti = new Set()) {
+  if (visti.has(p.id)) return; visti.add(p.id);
+  sposta(p, d);
+  for (const q of seguaci(p)) spostaConFigli(q, d, visti);
+}
+function spostaSeguaci(p, d) { const visti = new Set([p.id]); for (const q of seguaci(p)) spostaConFigli(q, d, visti); }
+function zAppeso(p) {
+  const s = scocca(p.scocca); if (!p.appeso || !s) return;
+  const g = geoPezzo(p);
+  if (p.appeso === 'fondo') p.z = r3(p.z + pavimento(s) - g.cmin.z);
+  else if (p.appeso === 'sotto') p.z = r3(p.z + (sottoCoperchio(s) - (p.scost || 0)) - g.cmax.z);
+  else p.z = r3(p.z + (s.guscio.alt + (p.scost || 0)) - g.cmin.z);
+}
+function coordFaccia(faccia, P) {
+  if (faccia === 'coperchio' || faccia === 'fondo') return [P.x, P.y];
+  if (faccia === 'retro' || faccia === 'davanti') return [P.x, P.z];
+  return [P.y, P.z];
+}
+function deltaFaccia(faccia, du, dv) {
+  if (faccia === 'coperchio' || faccia === 'fondo') return new V(du, dv, 0);
+  if (faccia === 'retro' || faccia === 'davanti') return new V(du, 0, dv);
+  return new V(0, du, dv);
+}
+function puntoAsse(g, faccia) {
+  const voglio = (faccia === 'coperchio' || faccia === 'fondo') ? 'albero' : 'boccola';
+  const a = g.assi.find(a => a.ruolo === voglio) || g.assi[0];
+  return a ? a.base : g.cc;
+}
+function centraAsseSu(p, faccia, u, v) {
+  const g = geoPezzo(p);
+  const [cu, cv] = coordFaccia(faccia, puntoAsse(g, faccia));
+  sposta(p, deltaFaccia(faccia, u - cu, v - cv));
+}
+const FUORI = { retro: new V(0, -1, 0), davanti: new V(0, 1, 0), sinistra: new V(-1, 0, 0), destra: new V(1, 0, 0), coperchio: new V(0, 0, 1), fondo: new V(0, 0, -1) };
+function orientaVerso(p, faccia) {
+  const L = defDi(p);
+  const b = L.forme.find(f => f.ruolo === 'boccola' && f.tipo === 'cilindro');
+  if (!b || !FUORI[faccia]) return;
+  let best = p.rz, bd = -2;
+  for (const rz of [0, 90, 180, 270]) {
+    const d = new V(...ASSI[b.asse]).applyMatrix3(matRot(p.rx, p.ry, rz));
+    const s = d.dot(FUORI[faccia]); if (s > bd) { bd = s; best = rz; }
+  }
+  const g0 = geoPezzo(p); const c = g0.centro.clone();
+  p.rz = best > 180 ? best - 360 : best;
+  const g1 = geoPezzo(p); sposta(p, c.sub(g1.centro));
+}
+function facciaDaDir(d) {
+  let best = null, bd = 0.5;
+  for (const [k, n] of Object.entries(FUORI)) { const s = d.dot(n); if (s > bd) { bd = s; best = k; } }
+  return best;
+}
+// porta il pezzo contro una parete; con una boccola la allinea al foro (quello dato o il più vicino)
+function controParete(p, foroScelto = null) {
+  const s = scocca(p.scocca), G = s.guscio;
+  let g = geoPezzo(p);
+  let b = g.assi.find(a => a.ruolo === 'boccola');
+  let faccia = foroScelto ? foroScelto.faccia : null;
+  if (!faccia && b) faccia = facciaDaDir(b.dir);
+  if (!faccia || !['retro', 'davanti', 'sinistra', 'destra'].includes(faccia)) {
+    const dist = { retro: g.cmin.y - G.pareti, davanti: G.prof - G.pareti - g.cmax.y, sinistra: g.cmin.x - G.pareti, destra: G.larg - G.pareti - g.cmax.x };
+    faccia = Object.entries(dist).sort((a, b) => a[1] - b[1])[0][0];
+  }
+  const interno = { retro: G.pareti, davanti: G.prof - G.pareti, sinistra: G.pareti, destra: G.larg - G.pareti }[faccia];
+  const asse = (faccia === 'retro' || faccia === 'davanti') ? 'y' : 'x';
+  const d = new V();
+  if (b && facciaDaDir(b.dir) === faccia) d[asse] = interno - b.base[asse];
+  else { b = null; d[asse] = interno - ((faccia === 'retro' || faccia === 'sinistra') ? g.cmin[asse] : g.cmax[asse]); }
+  sposta(p, d);
+  g = geoPezzo(p);
+  const P = b ? g.assi.find(a => a.ruolo === 'boccola').base : g.cc;
+  const [pu, pv] = coordFaccia(faccia, P);
+  let f = foroScelto;
+  if (!f) {
+    let bd = 25;
+    for (const h of s.fori) if (h.faccia === faccia) { const dd = Math.hypot(h.u - pu, h.v - pv); if (dd < bd) { bd = dd; f = h; } }
+  }
+  if (f) sposta(p, deltaFaccia(faccia, f.u - pu, f.v - pv));
+  p.sopra = null;
+  return { faccia, foro: f };
+}
+function sovrapposti2D(a, b, e = 0.01) {
+  return a.cmin.x < b.cmax.x - e && b.cmin.x < a.cmax.x - e && a.cmin.y < b.cmax.y - e && b.cmin.y < a.cmax.y - e;
+}
+function appoggia(p) {
+  const s = scocca(p.scocca); const g = geoPezzo(p);
+  let best = pavimento(s), sotto = null;
+  for (const q of pezziDi(s)) {
+    if (q === p || q.appeso === 'sopra') continue;
+    const gq = geoPezzo(q);
+    if (!sovrapposti2D(g, gq)) continue;
+    if (gq.cmax.z <= g.cmin.z + 0.5 && gq.cmax.z > best) { best = gq.cmax.z; sotto = q.id; }
+  }
+  p.appeso = null;
+  sposta(p, new V(0, 0, best - g.cmin.z));
+  p.sopra = sotto;
+}
+function impilaSu(p, base) {
+  const gb = geoPezzo(base); const g = geoPezzo(p);
+  sposta(p, new V(gb.cc.x - g.cc.x, gb.cc.y - g.cc.y, gb.cmax.z - g.cmin.z));
+  p.sopra = base.id; p.appeso = null;
+}
+function interno(s) {
+  const G = s.guscio;
+  return { min: new V(G.pareti, G.pareti, pavimento(s)), max: new V(G.larg - G.pareti, G.prof - G.pareti, sottoCoperchio(s)) };
+}
+function tieniDentro(p) {
+  const s = scocca(p.scocca); const g = geoPezzo(p); const I = interno(s); const d = new V();
+  for (const ax of ['x', 'y', 'z']) {
+    if (ax === 'z' && p.appeso) continue;
+    if (g.cmax[ax] - g.cmin[ax] > I.max[ax] - I.min[ax]) d[ax] = I.min[ax] - g.cmin[ax];
+    else if (g.cmin[ax] < I.min[ax]) d[ax] = I.min[ax] - g.cmin[ax];
+    else if (g.cmax[ax] > I.max[ax]) d[ax] = I.max[ax] - g.cmax[ax];
+  }
+  if (d.lengthSq() > 0) spostaConFigli(p, d);
+}
+// pezzi appesi al loro posto e fori che seguono i pezzi
+function normalizza(s) {
+  for (const p of pezziDi(s)) if (p.appeso && !eSupporto(p)) zAppeso(p);
+  // supporti che reggono un pezzo: altezza fino a toccarlo
+  for (const p of pezziDi(s)) {
+    if (!eSupporto(p) || !p.regge) continue;
+    const q = pezzo(p.regge);
+    if (!q || q.scocca !== s.id || q === p) { p.regge = null; continue; }
+    const gq = geoPezzo(q);
+    // un ripiano appeso al coperchio è una staffa: le gambe scendono e il piano passa sotto il pezzo
+    const h = p.appeso === 'sotto' ? (p.sup.tipo === 'ripiano' ? sottoCoperchio(s) - gq.cmin.z + (p.sup.spess || 0) : sottoCoperchio(s) - gq.cmax.z) : gq.cmin.z - pavimento(s);
+    p.sup.h = r3(Math.max(0.2, h));
+  }
+  for (const p of pezziDi(s)) if (eSupporto(p)) { if (!p.appeso) p.appeso = 'fondo'; zAppeso(p); }
+  for (const f of s.fori) {
+    if (!f.segue) continue;
+    const p = pezzo(f.segue);
+    if (!p || p.scocca !== s.id) { f.segue = null; continue; }
+    const [u, v] = coordFaccia(f.faccia, puntoAsse(geoPezzo(p), f.faccia));
+    f.u = r3(u); f.v = r3(v);
+  }
+}
+
+/* ======================= CONTROLLI D'INGOMBRO ======================= */
+function conflitti(s) {
+  const lst = pezziDi(s).map(p => ({ p, g: geoPezzo(p) }));
+  const I = interno(s), e = 0.01, out = [];
+  for (const { p, g } of lst) {
+    const fxy = g.cmin.x < I.min.x - e || g.cmin.y < I.min.y - e || g.cmax.x > I.max.x + e || g.cmax.y > I.max.y + e;
+    const fz = p.appeso !== 'sopra' && (g.cmin.z < I.min.z - e || g.cmax.z > I.max.z + e);
+    if (fxy || fz) out.push({ a: p, testo: 'esce dalla scocca' });
+  }
+  for (let i = 0; i < lst.length; i++) for (let j = i + 1; j < lst.length; j++) {
+    const A = lst[i].g, B = lst[j].g;
+    const ov = (a, b) => a.min.x < b.max.x - e && b.min.x < a.max.x - e && a.min.y < b.max.y - e && b.min.y < a.max.y - e && a.min.z < b.max.z - e && b.min.z < a.max.z - e;
+    if (sovrapposti2D(A, B, e) && A.cmin.z < B.cmax.z - e && B.cmin.z < A.cmax.z - e && A.scatole.some(a => B.scatole.some(b => ov(a, b))))
+      out.push({ a: lst[i].p, b: lst[j].p, testo: 'si tocca con' });
+  }
+  return out;
+}
+let mappaConflitti = new Map();
+function calcolaConflitti() {
+  mappaConflitti = new Map();
+  const add = (p, t) => { if (!mappaConflitti.has(p.id)) mappaConflitti.set(p.id, []); mappaConflitti.get(p.id).push(t); };
+  for (const s of S.scocche) for (const c of conflitti(s)) {
+    if (c.b) { add(c.a, 'tocca ' + nomePezzo(c.b)); add(c.b, 'tocca ' + nomePezzo(c.a)); } else add(c.a, c.testo);
+  }
+}
+function pila(p) {
+  let base = p, visti = new Set();
+  while (base.sopra && pezzo(base.sopra) && !visti.has(base.id)) { visti.add(base.id); base = pezzo(base.sopra); }
+  const tutti = [], coda = [base]; visti = new Set();
+  while (coda.length) { const q = coda.shift(); if (visti.has(q.id)) continue; visti.add(q.id); tutti.push(q); coda.push(...figliDi(q)); }
+  const gb = geoPezzo(base);
+  const top = Math.max(...tutti.map(q => geoPezzo(q).cmax.z));
+  return { base, n: tutti.length, altezza: top - gb.cmin.z, cima: top };
+}
+
+/* ======================= SCENA ======================= */
+const contenitore = document.getElementById('vista');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+renderer.setClearColor(0xe9e6df);
+contenitore.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 6000);
+camera.up.set(0, 0, 1);
+camera.layers.enable(1);
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true; orbit.dampingFactor = 0.15;
+orbit.screenSpacePanning = true;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9488, 1.6));
+const sole = new THREE.DirectionalLight(0xffffff, 1.8);
+sole.position.set(40, -220, 380); sole.castShadow = true;
+sole.shadow.mapSize.set(2048, 2048);
+Object.assign(sole.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 10, far: 1200 });
+sole.shadow.bias = -0.0004; sole.shadow.normalBias = 0.4;
+sole.target.position.set(140, -50, 0);
+scene.add(sole, sole.target);
+
+// il mondo in coordinate three: (x, -y, z) rispetto alle coordinate dei disegni
+const mondo = new THREE.Group(); scene.add(mondo);
+const taglio = []; // piani della sezione (condivisi da tutti i materiali)
+
+function griglia() {
+  const g = new THREE.Group();
+  const x0 = -40, x1 = 340, y0 = -40, y1 = 170;
+  const fine = [], forti = [];
+  for (let x = x0; x <= x1; x++) (x % 10 === 0 ? forti : fine).push(x, -y0, 0, x, -y1, 0);
+  for (let y = y0; y <= y1; y++) (y % 10 === 0 ? forti : fine).push(x0, -y, 0, x1, -y, 0);
+  const lin = (arr, col, op) => {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    const l = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false }));
+    l.layers.set(1); l.position.z = -0.03; return l;
+  };
+  g.add(lin(fine, 0x9c968a, 0.22), lin(forti, 0x7c7569, 0.55));
+  const piano = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000), new THREE.ShadowMaterial({ opacity: 0.12 }));
+  piano.position.set(150, -60, -0.06); piano.receiveShadow = true; piano.userData.tipo = 'terra';
+  g.add(piano);
+  return { g, piano };
+}
+const { g: gGriglia, piano: pianoTerra } = griglia();
+mondo.add(gGriglia);
+
+function etichetta(testo, alt = 4, colore = '#1f4e9a', sfondo = null) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  const px = 48; ctx.font = `600 ${px}px system-ui, sans-serif`;
+  const w = Math.ceil(ctx.measureText(testo).width) + 24; c.width = w; c.height = px + 20;
+  ctx.font = `600 ${px}px system-ui, sans-serif`;
+  if (sfondo) { ctx.fillStyle = sfondo; ctx.fillRect(0, 0, c.width, c.height); }
+  ctx.fillStyle = colore; ctx.textBaseline = 'middle'; ctx.fillText(testo, 12, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
+  sp.scale.set(alt * c.width / c.height, alt, 1); sp.renderOrder = 10; sp.layers.set(1);
+  return sp;
+}
+// assi dell'origine
+(function assi() {
+  const g = new THREE.Group();
+  const freccia = (dir, col) => { const a = new THREE.ArrowHelper(dir, new V(0, 0, 0), 22, col, 4, 2.5); a.traverse(o => o.layers.set(1)); return a; };
+  g.add(freccia(new V(1, 0, 0), 0xd32f2f), freccia(new V(0, -1, 0), 0x2e7d32), freccia(new V(0, 0, 1), 0x1565c0));
+  const lx = etichetta('x', 4, '#d32f2f'); lx.position.set(26, 0, 0);
+  const ly = etichetta('y', 4, '#2e7d32'); ly.position.set(0, -27, 0);
+  const lz = etichetta('z', 4, '#1565c0'); lz.position.set(0, 0, 27);
+  const lo = etichetta('origine (0, 0, 0)', 3, '#555'); lo.position.set(-14, 4, 0);
+  g.add(lx, ly, lz, lo);
+  mondo.add(g);
+})();
+
+// materiali condivisi di guscio e fondo
+const matGuscio = new THREE.MeshStandardMaterial({ color: 0xdfe7f1, roughness: 0.55, metalness: 0, side: THREE.DoubleSide, clippingPlanes: taglio });
+const matFondo = new THREE.MeshStandardMaterial({ color: 0xc3ccd8, roughness: 0.6, side: THREE.DoubleSide, clippingPlanes: taglio });
+const matSpigoli = new THREE.LineBasicMaterial({ color: 0x5b6b82, transparent: true, opacity: 0.8, clippingPlanes: taglio });
+
+function rettArrot(x0, y0, w, h, r) {
+  r = Math.max(0, Math.min(r || 0, w / 2 - 0.001, h / 2 - 0.001));
+  const s = new THREE.Shape();
+  if (r <= 0.01) { s.moveTo(x0, y0); s.lineTo(x0 + w, y0); s.lineTo(x0 + w, y0 + h); s.lineTo(x0, y0 + h); s.lineTo(x0, y0); return s; }
+  s.moveTo(x0 + r, y0); s.lineTo(x0 + w - r, y0); s.absarc(x0 + w - r, y0 + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x0 + w, y0 + h - r); s.absarc(x0 + w - r, y0 + h - r, r, 0, Math.PI / 2, false);
+  s.lineTo(x0 + r, y0 + h); s.absarc(x0 + r, y0 + h - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(x0, y0 + r); s.absarc(x0 + r, y0 + r, r, Math.PI, 1.5 * Math.PI, false);
+  return s;
+}
+function estrudi(shape, z0, z1, seg = 10) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.01, z1 - z0), bevelEnabled: false, curveSegments: seg });
+  g.translate(0, 0, z0);
+  g.deleteAttribute('uv');
+  return g;
+}
+// facce della scocca in coordinate three locali della scocca
+function basisFaccia(s, nome) {
+  const G = s.guscio, prof = G.pareti + G.raggio + 1;
+  const W = (a, b, c) => new V(a, b, c);
+  switch (nome) {
+    case 'coperchio': return { O: W(0, 0, G.alt), U: W(1, 0, 0), V: W(0, -1, 0), N: W(0, 0, 1), dentro: G.coperchio + 0.6, fuori: 1, gruppo: 'guscio' };
+    case 'fondo': return { O: W(0, 0, 0), U: W(1, 0, 0), V: W(0, -1, 0), N: W(0, 0, -1), dentro: s.fondo.spess + 1, fuori: 1, gruppo: 'fondo' };
+    case 'retro': return { O: W(0, 0, 0), U: W(1, 0, 0), V: W(0, 0, 1), N: W(0, 1, 0), dentro: prof, fuori: 1, gruppo: 'guscio' };
+    case 'davanti': return { O: W(0, -G.prof, 0), U: W(1, 0, 0), V: W(0, 0, 1), N: W(0, -1, 0), dentro: prof, fuori: 1, gruppo: 'guscio' };
+    case 'sinistra': return { O: W(0, 0, 0), U: W(0, -1, 0), V: W(0, 0, 1), N: W(-1, 0, 0), dentro: prof, fuori: 1, gruppo: 'guscio' };
+    case 'destra': return { O: W(G.larg, 0, 0), U: W(0, -1, 0), V: W(0, 0, 1), N: W(1, 0, 0), dentro: prof, fuori: 1, gruppo: 'guscio' };
+  }
+}
+function matFaccia(F, u, v, w = 0, destrorso = false) {
+  let Vv = F.V;
+  if (destrorso && new V().crossVectors(F.U, F.V).dot(F.N) < 0) Vv = F.V.clone().negate(); // le forme dei fori sono simmetriche
+  const o = F.O.clone().addScaledVector(F.U, u).addScaledVector(F.V, v).addScaledVector(F.N, w);
+  return new THREE.Matrix4().makeBasis(F.U, Vv, F.N).setPosition(o);
+}
+function formaForo(f) {
+  if (f.forma === 'cerchio') { const s = new THREE.Shape(); s.absarc(0, 0, f.d / 2, 0, Math.PI * 2, false); return s; }
+  return rettArrot(-f.larg / 2, -f.alt / 2, f.larg, f.alt, f.raggio);
+}
+function geomTaglio(s, f) {
+  const F = basisFaccia(s, f.faccia);
+  let g;
+  if (f.forma === 'cerchio') {
+    g = new THREE.CylinderGeometry(f.d / 2, f.d / 2, F.dentro + F.fuori, 40);
+    g.deleteAttribute('uv');
+    g.rotateX(Math.PI / 2); g.translate(0, 0, (F.fuori - F.dentro) / 2);
+  } else g = estrudi(formaForo(f), -F.dentro, F.fuori, 6);
+  g.applyMatrix4(matFaccia(F, f.u, f.v, 0, true));
+  return g;
+}
+let valutatore = null;
+function sottrai(base, tagli) {
+  if (!valutatore) { valutatore = new CSG.Evaluator(); valutatore.attributes = ['position', 'normal']; valutatore.useGroups = false; }
+  let a = new CSG.Brush(base); a.updateMatrixWorld();
+  // i tagli che non si toccano si uniscono in un solo solido (più veloce di un taglio alla volta)
+  const gruppi = [];
+  for (const t of tagli) {
+    t.computeBoundingBox(); const bb = t.boundingBox.clone().expandByScalar(0.05);
+    const gr = gruppi.find(g => g.bb.every(b => !b.intersectsBox(bb)));
+    if (gr) { gr.geo.push(t); gr.bb.push(bb); } else gruppi.push({ geo: [t], bb: [bb] });
+  }
+  tagli = gruppi.map(g => g.geo.length === 1 ? g.geo[0] : (() => { const m = mergeGeometries(g.geo.map(x => x.index ? x.toNonIndexed() : x)); g.geo.forEach(x => x.dispose()); return m; })());
+  for (const t of tagli) {
+    const b = new CSG.Brush(t); b.updateMatrixWorld();
+    const r = valutatore.evaluate(a, b, CSG.SUBTRACTION);
+    if (a.geometry !== base) a.geometry.dispose();
+    t.dispose(); a = r;
+  }
+  return a.geometry;
+}
+function dentroRettArrot(x, y, W, D, r, m) {
+  if (x < m || x > W - m || y < m || y > D - m) return false;
+  const cx = Math.min(Math.max(x, r), W - r), cy = Math.min(Math.max(y, r), D - r);
+  return Math.hypot(x - cx, y - cy) <= Math.max(0, r - m);
+}
+function ingombroForo(f) {
+  const a = f.forma === 'cerchio' ? f.d / 2 : f.larg / 2, b = f.forma === 'cerchio' ? f.d / 2 : f.alt / 2;
+  return { u0: f.u - a, u1: f.u + a, v0: f.v - b, v1: f.v + b };
+}
+// preciso = false: per la vista (veloce: il coperchio nasce già coi fori, il CSG solo per le pareti);
+// preciso = true: per lo STL (un solo solido chiuso, tutto col CSG)
+function calcolaGuscio(s, preciso = false) {
+  const G = s.guscio, p = G.pareti;
+  const zb = s.fondo.modo === 'sotto' ? s.fondo.spess : 0;
+  const forInt = rettArrot(p, -(G.prof - p), G.larg - 2 * p, G.prof - 2 * p, G.raggio - p);
+  if (CSG && !preciso) {
+    const t0 = performance.now();
+    const foriCop = s.fori.filter(f => f.faccia === 'coperchio');
+    const ing = foriCop.map(ingombroForo);
+    const puliti = [], sporchi = [];
+    foriCop.forEach((f, i) => {
+      const b = ing[i];
+      const dentro = [[b.u0, b.v0], [b.u1, b.v0], [b.u0, b.v1], [b.u1, b.v1]].every(([x, y]) => dentroRettArrot(x, y, G.larg, G.prof, G.raggio, 0.3));
+      const libero = ing.every((c, j) => j === i || c.u1 < b.u0 - 0.05 || b.u1 < c.u0 - 0.05 || c.v1 < b.v0 - 0.05 || b.v1 < c.v0 - 0.05);
+      (dentro && libero ? puliti : sporchi).push(f);
+    });
+    const sagoma = rettArrot(0, -G.prof, G.larg, G.prof, G.raggio);
+    for (const f of puliti) {
+      if (f.forma === 'cerchio') { const h = new THREE.Path(); h.absarc(f.u, -f.v, f.d / 2, 0, Math.PI * 2, true); sagoma.holes.push(h); }
+      else sagoma.holes.push(rettArrot(f.u - f.larg / 2, -f.v - f.alt / 2, f.larg, f.alt, f.raggio));
+    }
+    let cop = estrudi(sagoma, G.alt - G.coperchio, G.alt, 16);
+    if (sporchi.length) { const c = sottrai(cop, sporchi.map(f => geomTaglio(s, f))); cop.dispose(); cop = c; }
+    const z1 = G.alt - G.coperchio;
+    const foriPar = s.fori.filter(f => ['retro', 'davanti', 'sinistra', 'destra'].includes(f.faccia));
+    let pareti;
+    const r = G.raggio, W = G.larg, D = G.prof;
+    if (r > p + 0.05 && W > 2 * r + 0.1 && D > 2 * r + 0.1) {
+      // pareti a pezzi: 4 lastre dritte + 4 angoli; ogni foro taglia solo i pezzi che tocca
+      const angolo = (cx, cy, a0) => {
+        const a1 = a0 + Math.PI / 2, ri = r - p, sh = new THREE.Shape();
+        sh.moveTo(cx + r * Math.cos(a0), cy + r * Math.sin(a0));
+        sh.absarc(cx, cy, r, a0, a1, false);
+        sh.lineTo(cx + ri * Math.cos(a1), cy + ri * Math.sin(a1));
+        sh.absarc(cx, cy, ri, a1, a0, true);
+        return estrudi(sh, zb, z1, 10);
+      };
+      // lastra dritta nel piano della parete, coi fori «puliti» già nel contorno
+      const sporchi = [];
+      const lastraFaccia = (nome, u0, u1) => {
+        const F = basisFaccia(s, nome);
+        const sg = new V().crossVectors(F.U, F.V).dot(F.N) < 0 ? -1 : 1;
+        const sh = new THREE.Shape();
+        const va = sg > 0 ? zb : -z1, vb = sg > 0 ? z1 : -zb;
+        sh.moveTo(u0, va); sh.lineTo(u1, va); sh.lineTo(u1, vb); sh.lineTo(u0, vb); sh.lineTo(u0, va);
+        const miei = foriPar.filter(f => f.faccia === nome), ing = miei.map(ingombroForo);
+        miei.forEach((f, i) => {
+          const b = ing[i];
+          const dentro = b.u0 > u0 + 0.3 && b.u1 < u1 - 0.3 && b.v0 > zb + 0.3 && b.v1 < z1 - 0.3;
+          const libero = ing.every((c, j) => j === i || c.u1 < b.u0 - 0.05 || b.u1 < c.u0 - 0.05 || c.v1 < b.v0 - 0.05 || b.v1 < c.v0 - 0.05);
+          if (!dentro || !libero) { sporchi.push(f); return; }
+          if (f.forma === 'cerchio') { const h = new THREE.Path(); h.absarc(f.u, sg * f.v, f.d / 2, 0, Math.PI * 2, true); sh.holes.push(h); }
+          else sh.holes.push(rettArrot(f.u - f.larg / 2, sg * f.v - f.alt / 2, f.larg, f.alt, f.raggio));
+        });
+        const g = estrudi(sh, -p, 0, 16);
+        g.applyMatrix4(new THREE.Matrix4().makeBasis(F.U, F.V.clone().multiplyScalar(sg), F.N).setPosition(F.O));
+        return g;
+      };
+      const pezzi = [
+        lastraFaccia('retro', r, W - r), lastraFaccia('davanti', r, W - r), lastraFaccia('sinistra', r, D - r), lastraFaccia('destra', r, D - r),
+        angolo(W - r, -r, 0), angolo(r, -r, Math.PI / 2), angolo(r, -(D - r), Math.PI), angolo(W - r, -(D - r), 1.5 * Math.PI),
+      ];
+      const tagli = sporchi.map(f => { const g = geomTaglio(s, f); g.computeBoundingBox(); return g; });
+      pareti = mergeGeometries(pezzi.map(pz => {
+        pz.computeBoundingBox();
+        const miei = tagli.filter(t => t.boundingBox.intersectsBox(pz.boundingBox)).map(t => t.clone());
+        if (!miei.length) return pz;
+        const c = sottrai(pz, miei); pz.dispose(); return c.index ? c.toNonIndexed() : c;
+      }));
+      tagli.forEach(t => t.dispose());
+    } else {
+      const anello = rettArrot(0, -D, W, D, r); anello.holes.push(forInt);
+      pareti = estrudi(anello, zb, z1);
+      if (foriPar.length) { const c = sottrai(pareti, foriPar.map(f => geomTaglio(s, f))); pareti.dispose(); pareti = c; }
+    }
+    const geo = mergeGeometries([cop, pareti].map(g => g.index ? g.toNonIndexed() : g)); cop.dispose(); pareti.dispose();
+    ultimoCSG = performance.now() - t0;
+    return geo;
+  }
+  const est = estrudi(rettArrot(0, -G.prof, G.larg, G.prof, G.raggio), zb, G.alt);
+  if (!CSG) {
+    // senza CSG: pareti (anello) + coperchio, senza fori
+    const anello = rettArrot(0, -G.prof, G.larg, G.prof, G.raggio); anello.holes.push(forInt);
+    const pareti = estrudi(anello, zb, G.alt - G.coperchio);
+    const cop = estrudi(rettArrot(0, -G.prof, G.larg, G.prof, G.raggio), G.alt - G.coperchio, G.alt);
+    est.dispose();
+    return mergeGeometries([pareti, cop]);
+  }
+  const int = estrudi(forInt, zb - 1, G.alt - G.coperchio);
+  const t0 = performance.now();
+  const geo = sottrai(est, [int, ...s.fori.filter(f => f.faccia !== 'fondo').map(f => geomTaglio(s, f))]);
+  ultimoCSG = performance.now() - t0;
+  est.dispose();
+  return geo;
+}
+let ultimoCSG = 0;
+function dimFondo(s) {
+  const G = s.guscio, F = s.fondo;
+  if (F.segue) {
+    if (F.modo === 'sotto') { F.larg = G.larg; F.prof = G.prof; F.raggio = G.raggio; }
+    else { F.larg = G.larg - 2 * G.pareti; F.prof = G.prof - 2 * G.pareti; F.raggio = Math.max(0, G.raggio - G.pareti); }
+  }
+  return { w: F.larg, d: F.prof, r: F.raggio, x0: (G.larg - F.larg) / 2, y0: (G.prof - F.prof) / 2 };
+}
+function calcolaFondo(s) {
+  const D = dimFondo(s);
+  const g = estrudi(rettArrot(D.x0, -(D.y0 + D.d), D.w, D.d, D.r), 0, s.fondo.spess);
+  const fori = s.fori.filter(f => f.faccia === 'fondo');
+  if (!CSG || !fori.length) return g;
+  const r = sottrai(g, fori.map(f => geomTaglio(s, f))); g.dispose(); return r;
+}
+const chiaveGuscio = s => JSON.stringify([s.guscio, s.fondo.modo, s.fondo.spess, s.fori.filter(f => f.faccia !== 'fondo').map(f => [f.faccia, f.forma, f.d, f.larg, f.alt, f.raggio, f.u, f.v])]);
+const chiaveFondo = s => { dimFondo(s); return JSON.stringify([s.guscio, s.fondo, s.fori.filter(f => f.faccia === 'fondo').map(f => [f.forma, f.d, f.larg, f.alt, f.raggio, f.u, f.v])]); };
+const cache = {}; // per scocca: geometrie già tagliate
+
+function geomGuscio(s) {
+  const c = cache[s.id] || (cache[s.id] = {});
+  const k = chiaveGuscio(s);
+  if (c.kG === k && c.geoG) return c;
+  if (!c.geoG) { impostaGuscio(c, calcolaGuscio(s), k); return c; }
+  if (c.kAttesa !== k) {
+    c.kAttesa = k; clearTimeout(c.timer);
+    c.timer = setTimeout(() => {
+      const s2 = scocca(s.id); if (!s2) return;
+      const k2 = chiaveGuscio(s2);
+      impostaGuscio(c, calcolaGuscio(s2), k2);
+      c.kAttesa = null;
+      const v = viste[s2.id];
+      if (v) { v.meshGuscio.geometry = c.geoG; v.spigoliGuscio.geometry = c.spigoliG; }
+      if (k2 !== chiaveGuscio(scocca(s.id))) geomGuscio(scocca(s.id));
+    }, 140);
+  }
+  return c;
+}
+function impostaGuscio(c, geo, k) {
+  const vecchie = [c.geoG, c.spigoliG];
+  c.geoG = geo; c.spigoliG = new THREE.EdgesGeometry(geo, 25); c.kG = k;
+  setTimeout(() => vecchie.forEach(g => g && g.dispose()), 0);
+}
+function geomFondo(s) {
+  const c = cache[s.id] || (cache[s.id] = {});
+  const k = chiaveFondo(s);
+  if (c.kF !== k) {
+    const vecchie = [c.geoF, c.spigoliF];
+    c.geoF = calcolaFondo(s); c.spigoliF = new THREE.EdgesGeometry(c.geoF, 25); c.kF = k;
+    setTimeout(() => vecchie.forEach(g => g && g.dispose()), 0);
+  }
+  return c;
+}
+
+/* ----- oggetti della scena per ogni scocca ----- */
+const viste = {}; // id scocca -> { gr, gG, meshGuscio, spigoliGuscio, meshFondo, mG, mF, gP, oggetti: Map }
+
+function smonta(o) {
+  o.parent && o.parent.remove(o);
+  o.traverse(x => {
+    if (x.userData.condiviso) return;
+    if (x.geometry && !x.userData.cache) x.geometry.dispose();
+    if (x.material && !x.userData.matCondiviso) { (Array.isArray(x.material) ? x.material : [x.material]).forEach(m => { m.map && m.map.dispose(); m.dispose(); }); }
+  });
+}
+function costruisciScocca(s) {
+  const v = { oggetti: new Map() };
+  v.gr = new THREE.Group(); v.gr.position.set(s.ox, 0, 0); v.gr.userData.scocca = s.id; mondo.add(v.gr);
+  v.gG = new THREE.Group(); v.gG.position.z = S.vista.esploso; v.gr.add(v.gG);
+  const c = geomGuscio(s);
+  v.meshGuscio = new THREE.Mesh(c.geoG, matGuscio);
+  Object.assign(v.meshGuscio.userData, { tipo: 'guscio', scocca: s.id, cache: true, matCondiviso: true });
+  v.meshGuscio.castShadow = true; v.meshGuscio.receiveShadow = true;
+  v.spigoliGuscio = new THREE.LineSegments(c.spigoliG, matSpigoli);
+  Object.assign(v.spigoliGuscio.userData, { cache: true, matCondiviso: true }); v.spigoliGuscio.layers.set(1);
+  v.gG.add(v.meshGuscio, v.spigoliGuscio);
+  const cf = geomFondo(s);
+  v.meshFondo = new THREE.Mesh(cf.geoF, matFondo);
+  Object.assign(v.meshFondo.userData, { tipo: 'fondo', scocca: s.id, cache: true, matCondiviso: true });
+  v.meshFondo.receiveShadow = true; v.meshFondo.castShadow = true;
+  const spF = new THREE.LineSegments(cf.spigoliF, matSpigoli); Object.assign(spF.userData, { cache: true, matCondiviso: true }); spF.layers.set(1);
+  v.gr.add(v.meshFondo, spF);
+  // etichette retro / davanti / nome
+  const G = s.guscio;
+  const lr = etichetta('▲ retro', 4, '#2e7d32'); lr.position.set(G.larg / 2, 9, 0);
+  const ld = etichetta('▼ davanti', 4, '#2e7d32'); ld.position.set(G.larg / 2, -G.prof - 9, 0);
+  const ln = etichetta(s.nome, 5, s.id === S.vista.attiva ? '#1f4e9a' : '#666'); ln.position.set(G.larg / 2, 17, 0);
+  v.gr.add(lr, ld, ln);
+  v.mG = new THREE.Group(); v.gG.add(v.mG);
+  v.mF = new THREE.Group(); v.gr.add(v.mF);
+  disegnaMarcatori(s, v);
+  v.gP = new THREE.Group(); v.gr.add(v.gP);
+  for (const p of pezziDi(s)) { const o = oggettoPezzo(p); v.gP.add(o); v.oggetti.set(p.id, o); }
+  return v;
+}
+function disegnaMarcatori(s, v) {
+  for (const g of [v.mG, v.mF]) [...g.children].forEach(smonta);
+  for (const f of s.fori) {
+    const F = basisFaccia(s, f.faccia);
+    const selez = sel && sel.tipo === 'foro' && sel.id === f.id;
+    const col = selez ? 0xff7a00 : f.provvisorio ? 0xf5c400 : 0x1e88e5;
+    const sh = formaForo(f);
+    const m = matFaccia(F, f.u, f.v, 0.08);
+    const geo = new THREE.ShapeGeometry(sh, 12); geo.applyMatrix4(m);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: f.provvisorio ? 0.6 : selez ? 0.5 : 0.28, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: taglio }));
+    Object.assign(mesh.userData, { tipo: 'foro', foro: f.id, scocca: s.id });
+    mesh.renderOrder = 2;
+    const pts = sh.getPoints(16).map(p => new V(p.x, p.y, 0).applyMatrix4(m));
+    const linea = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, clippingPlanes: taglio }));
+    linea.layers.set(1);
+    (F.gruppo === 'guscio' ? v.mG : v.mF).add(mesh, linea);
+  }
+}
+// geometria di una forma, in coordinate three locali del pezzo (centrate su M.c)
+function geomForma(f, M) {
+  let geo, c;
+  if (f.tipo === 'cilindro' || f.tipo === 'tubo') {
+    const a = f.asse || '+z';
+    if (f.tipo === 'tubo') {
+      const sh = new THREE.Shape(); sh.absarc(0, 0, f.d / 2, 0, Math.PI * 2, false);
+      const h = new THREE.Path(); h.absarc(0, 0, f.foro / 2, 0, Math.PI * 2, true); sh.holes.push(h);
+      geo = new THREE.ExtrudeGeometry(sh, { depth: f.lung, bevelEnabled: false, curveSegments: 16 });
+      geo.deleteAttribute('uv'); geo.translate(0, 0, -f.lung / 2);
+      if (a[1] === 'y') geo.rotateX(Math.PI / 2); else if (a[1] === 'x') geo.rotateY(Math.PI / 2);
+    } else {
+      geo = new THREE.CylinderGeometry(f.d / 2, f.d / 2, f.lung, 32);
+      if (a[1] === 'z') geo.rotateX(Math.PI / 2); else if (a[1] === 'x') geo.rotateZ(Math.PI / 2);
+    }
+    const d = ASSI[a] || ASSI['+z'];
+    c = new V(f.x + d[0] * f.lung / 2, f.y + d[1] * f.lung / 2, f.z + d[2] * f.lung / 2);
+  } else { geo = new THREE.BoxGeometry(f.l, f.p, f.h); c = new V(f.x + f.l / 2, f.y + f.p / 2, f.z + f.h / 2); }
+  c.sub(M.c); geo.translate(c.x, -c.y, c.z);
+  return geo;
+}
+// un supporto stampato come geometria chiusa, in coordinate three della scocca (per lo STL)
+function geomStampa(p) {
+  const g = geoPezzo(p);
+  const m = new THREE.Matrix4().compose(new V(g.centro.x, -g.centro.y, g.centro.z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.rx * DEG, p.ry * DEG, -p.rz * DEG, 'XYZ')), new V(1, 1, 1));
+  return g.L.forme.map(f => {
+    let geo = geomForma(f, g.M);
+    if (geo.attributes.uv) geo.deleteAttribute('uv');
+    if (geo.index) { const n = geo.toNonIndexed(); geo.dispose(); geo = n; }
+    return geo.applyMatrix4(m);
+  });
+}
+function oggettoPezzo(p) {
+  const g = geoPezzo(p), L = g.L, M = g.M;
+  const o = new THREE.Group(); o.userData = { pezzo: p.id, mats: [], linee: [] };
+  const stima = L.misure === 'stima';
+  for (const f of L.forme) {
+    const geo = geomForma(f, M);
+    const mat = new THREE.MeshStandardMaterial({ color: f.colore || L.colore, roughness: L.stampato ? 0.8 : 0.6, metalness: 0.05, clippingPlanes: taglio });
+    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.userData.pezzo = p.id;
+    const eg = new THREE.EdgesGeometry(geo, 25);
+    const lm = stima ? new THREE.LineDashedMaterial({ color: 0x222222, dashSize: 1.4, gapSize: 1, clippingPlanes: taglio })
+                     : new THREE.LineBasicMaterial({ color: 0x222222, clippingPlanes: taglio });
+    const ln = new THREE.LineSegments(eg, lm); if (stima) ln.computeLineDistances(); ln.layers.set(1);
+    o.add(mesh, ln); o.userData.mats.push(mat); o.userData.linee.push(lm);
+  }
+  if (stima) { const et = etichetta('stima', 2.2, '#7a5b00', '#fff3c4'); et.position.set(0, 0, g.fullH.z + 1.6); o.add(et); o.userData.etStima = et; }
+  posizionaOggetto(o, p, g);
+  return o;
+}
+function posizionaOggetto(o, p, g = geoPezzo(p)) {
+  const es = appesoCoperchio(p) ? S.vista.esploso : 0;
+  o.position.set(g.centro.x, -g.centro.y, g.centro.z + es);
+  o.rotation.set(-p.rx * DEG, p.ry * DEG, -p.rz * DEG, 'XYZ');
+  if (o.userData.etStima) o.userData.etStima.visible = S.vista.etichetteStima === true;
+}
+
+function aggiornaScena() {
+  for (const s of S.scocche) normalizza(s);
+  for (const id of Object.keys(viste)) { smonta(viste[id].gr); delete viste[id]; }
+  for (const s of S.scocche) viste[s.id] = costruisciScocca(s);
+  for (const id of Object.keys(cache)) if (!scocca(id)) delete cache[id];
+  applicaVista();
+  riattaccaGizmo();
+  calcolaConflitti(); coloraPezzi();
+  aggiornaInfo(); disegnaModuli();
+}
+function coloraPezzi() {
+  for (const v of Object.values(viste)) for (const [id, o] of v.oggetti) {
+    const brutto = mappaConflitti.has(id), sl = sel && sel.tipo === 'pezzo' && sel.id === id;
+    o.userData.mats.forEach(m => m.emissive.setHex(brutto ? 0x8a0000 : sl ? 0x163a6a : 0x000000));
+    o.userData.linee.forEach(m => m.color.setHex(sl ? 0xff7a00 : brutto ? 0xe00000 : 0x222222));
+  }
+}
+function applicaVista() {
+  const vs = S.vista;
+  const trasp = vs.guscio === 'trasparente';
+  matGuscio.transparent = trasp; matGuscio.opacity = trasp ? vs.opacita : 1; matGuscio.depthWrite = !trasp; matGuscio.needsUpdate = true;
+  matSpigoli.opacity = trasp ? Math.min(0.9, vs.opacita + 0.4) : 0.8;
+  for (const [id, v] of Object.entries(viste)) {
+    v.gr.visible = !(vs.nascoste || []).includes(id);
+    for (const [pid, o] of v.oggetti) { const p = pezzo(pid); if (p && inSostegni(p)) o.visible = vs.sostegni !== false; }
+    v.meshGuscio.visible = vs.guscio !== 'nascosto';
+    v.meshGuscio.castShadow = !trasp;
+    v.spigoliGuscio.visible = vs.guscio !== 'nascosto';
+    v.mG.visible = vs.guscio !== 'nascosto';
+    v.gG.position.z = vs.esploso;
+  }
+  taglio.length = 0;
+  const s = attiva();
+  if (vs.sezione === 'x' && s) taglio.push(new THREE.Plane(new V(vs.sezInverti ? 1 : -1, 0, 0), vs.sezInverti ? -(s.ox + vs.sezPos) : s.ox + vs.sezPos));
+  if (vs.sezione === 'y' && s) taglio.push(new THREE.Plane(new V(0, vs.sezInverti ? -1 : 1, 0), vs.sezInverti ? -vs.sezPos : vs.sezPos));
+}
+
+/* ----- gizmo per spostare e ruotare ----- */
+const gizmo = new TransformControls(camera, canvas);
+gizmo.setSpace('world'); gizmo.setSize(0.8);
+gizmo.setRotationSnap(Math.PI / 2);
+scene.add(gizmo.getHelper());
+let inizioGizmo = null;
+gizmo.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; });
+gizmo.addEventListener('mouseDown', () => {
+  const p = pezzo(gizmo.object?.userData.pezzo); if (!p) return;
+  inizioGizmo = { p: clona(p), pos: gizmo.object.position.clone() };
+});
+gizmo.addEventListener('objectChange', () => {
+  const o = gizmo.object; const p = pezzo(o?.userData.pezzo); if (!p || !inizioGizmo) return;
+  const passo = S.vista.passo;
+  if (gizmo.mode === 'translate') {
+    const d = o.position.clone().sub(inizioGizmo.pos);
+    d.x = Math.round(d.x / passo) * passo; d.y = Math.round(d.y / passo) * passo; d.z = Math.round(d.z / passo) * passo;
+    if (p.appeso) d.z = 0;
+    o.position.copy(inizioGizmo.pos).add(d);
+    p.x = r3(inizioGizmo.p.x + d.x); p.y = r3(inizioGizmo.p.y - d.y); p.z = r3(inizioGizmo.p.z + d.z);
+  } else {
+    const es = appesoCoperchio(p) ? S.vista.esploso : 0;
+    const c = new V(o.position.x, -o.position.y, o.position.z - es);
+    const ang = a => { let x = Math.round(a * RAD * 100) / 100; if (x <= -180) x += 360; if (x > 180) x -= 360; return x === 0 ? 0 : x; };
+    p.rx = ang(-o.rotation.x); p.ry = ang(o.rotation.y); p.rz = ang(-o.rotation.z);
+    const g = geoPezzo(p);
+    p.x = r3(c.x - g.fullH.x); p.y = r3(c.y - g.fullH.y); p.z = r3(c.z - g.fullH.z);
+    if (p.appeso) { zAppeso(p); posizionaOggetto(o, p); }
+  }
+  const s = scocca(p.scocca);
+  normalizza(s); disegnaMarcatori(s, viste[s.id]); geomGuscio(s);
+  calcolaConflitti(); coloraPezzi(); aggiornaInfo();
+});
+gizmo.addEventListener('mouseUp', () => {
+  const p = pezzo(gizmo.object?.userData.pezzo); if (!p || !inizioGizmo) return;
+  const d = new V(p.x - inizioGizmo.p.x, p.y - inizioGizmo.p.y, p.z - inizioGizmo.p.z);
+  spostaSeguaci(p, d);
+  if (S.vista.dentro) tieniDentro(p);
+  inizioGizmo = null;
+  aggiornaScena(); commit(); disegnaDx();
+});
+function riattaccaGizmo() {
+  if (gizmo.dragging) return;
+  gizmo.detach();
+  if (!sel || sel.tipo !== 'pezzo') return;
+  const p = pezzo(sel.id); if (!p || p.bloccato) return;
+  const o = viste[p.scocca]?.oggetti.get(p.id); if (!o) return;
+  gizmo.attach(o);
+  gizmo.showZ = gizmo.mode === 'rotate' || !p.appeso;
+  // i supporti stampati girano solo attorno a z (devono restare stampabili)
+  gizmo.showX = !(gizmo.mode === 'rotate' && eSupporto(p));
+  gizmo.showY = !(gizmo.mode === 'rotate' && eSupporto(p));
+}
+
+/* ======================= CAMERA ======================= */
+function limiti(soloAttiva) {
+  const b = new THREE.Box3();
+  const vis = S.scocche.filter(s => !(S.vista.nascoste || []).includes(s.id));
+  for (const s of (soloAttiva ? [attiva()] : (vis.length ? vis : S.scocche))) {
+    const G = s.guscio;
+    b.expandByPoint(new V(s.ox, -G.prof, 0)); b.expandByPoint(new V(s.ox + G.larg, 0, G.alt + 15));
+  }
+  return b;
+}
+function inquadra(dir, soloAttiva = false) {
+  const b = limiti(soloAttiva), c = b.getCenter(new V()), sz = b.getSize(new V());
+  const r = sz.length() / 2;
+  const vf = camera.fov * DEG, hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  const dist = r / Math.sin(Math.min(vf, hf) / 2) * 0.95;
+  orbit.target.copy(c);
+  camera.position.copy(c).addScaledVector(dir.clone().normalize(), dist);
+  camera.updateProjectionMatrix(); orbit.update();
+}
+const DIREZIONI = {
+  alto: new V(0, -0.0001, 1), davanti: new V(0, -1, 0.0001), retro: new V(0, 1, 0.0001),
+  sinistra: new V(-1, 0, 0.0001), destra: new V(1, 0, 0.0001), prospettiva: new V(0.45, -1, 0.85),
+};
+function centra() {
+  const dir = camera.position.clone().sub(orbit.target);
+  inquadra(dir, true);
+}
+
+function ridimensiona() {
+  const w = contenitore.clientWidth, h = contenitore.clientHeight;
+  renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
+}
+new ResizeObserver(ridimensiona).observe(contenitore);
+
+/* ======================= PUNTATORE: selezione, fori, quota ======================= */
+const raggio = new THREE.Raycaster();
+function preparaRaggio(e) {
+  const r = canvas.getBoundingClientRect();
+  raggio.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+}
+const visibile = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+function colpisci(e, oggetti) {
+  preparaRaggio(e);
+  return raggio.intersectObjects(oggetti, true).filter(h => visibile(h.object) && h.object.isMesh && !h.object.isSprite && dentroTaglio(h.point));
+}
+function dentroTaglio(p) { return taglio.every(pl => pl.distanceToPoint(p) >= -0.01); }
+function oggettiPicking({ fori = true, guscio = true } = {}) {
+  const l = [];
+  for (const v of Object.values(viste)) {
+    if (!v.gr.visible) continue;
+    if (fori) l.push(v.mG, v.mF);
+    l.push(v.gP, v.meshFondo);
+    if (guscio && v.meshGuscio.visible && !matGuscio.transparent) l.push(v.meshGuscio);
+  }
+  return l;
+}
+function pezzoDaOggetto(o) { while (o) { if (o.userData.pezzo) return pezzo(o.userData.pezzo); o = o.parent; } return null; }
+
+let premuto = null, trascinaForo = null;
+const quota = { attiva: false, punti: [], gruppo: new THREE.Group() };
+scene.add(quota.gruppo);
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  premuto = { x: e.clientX, y: e.clientY, gizmo: gizmo.axis !== null };
+  if (premuto.gizmo || quota.attiva) return;
+  const h = colpisci(e, oggettiPicking())[0];
+  if (h && h.object.userData.tipo === 'foro') {
+    const s = scocca(h.object.userData.scocca), f = foro(s, h.object.userData.foro);
+    seleziona({ tipo: 'foro', id: f.id, scocca: s.id });
+    if (f.segue) { messaggio(`«${f.nome}» segue il pezzo «${nomePezzo(pezzo(f.segue))}»: sposta il pezzo, oppure togli «segue».`); return; }
+    const F = basisFaccia(s, f.faccia), v = viste[s.id];
+    const grp = F.gruppo === 'guscio' ? v.gG : v.gr;
+    grp.updateMatrixWorld();
+    const n = F.N.clone().transformDirection(grp.matrixWorld), p0 = F.O.clone().applyMatrix4(grp.matrixWorld);
+    const piano = new THREE.Plane().setFromNormalAndCoplanarPoint(n, p0);
+    const inv = grp.matrixWorld.clone().invert();
+    const P = raggio.ray.intersectPlane(piano, new V());
+    if (!P) return;
+    const uv = q => { const d = q.clone().applyMatrix4(inv).sub(F.O); return [d.dot(F.U), d.dot(F.V)]; };
+    trascinaForo = { s, f, piano, uv, inizio: uv(P), u0: f.u, v0: f.v, mosso: false };
+    orbit.enabled = false;
+    canvas.setPointerCapture(e.pointerId);
+  }
+}, { capture: true });
+
+canvas.addEventListener('pointermove', e => {
+  if (!trascinaForo) return;
+  preparaRaggio(e);
+  const P = raggio.ray.intersectPlane(trascinaForo.piano, new V()); if (!P) return;
+  const [cu, cv] = trascinaForo.uv(P), t = trascinaForo, passo = S.vista.passo;
+  const du = Math.round((cu - t.inizio[0]) / passo) * passo, dv = Math.round((cv - t.inizio[1]) / passo) * passo;
+  const nu = r3(t.u0 + du), nv = r3(t.v0 + dv);
+  if (nu !== t.f.u || nv !== t.f.v) {
+    t.f.u = nu; t.f.v = nv; t.mosso = true;
+    disegnaMarcatori(t.s, viste[t.s.id]); geomGuscio(t.s); geomFondoVivo(t.s); aggiornaInfo();
+  }
+});
+function geomFondoVivo(s) {
+  const c = geomFondo(s), v = viste[s.id];
+  if (v && v.meshFondo.geometry !== c.geoF) v.meshFondo.geometry = c.geoF;
+}
+canvas.addEventListener('pointerup', e => {
+  if (trascinaForo) {
+    const mosso = trascinaForo.mosso; trascinaForo = null; orbit.enabled = true;
+    if (mosso) { commit(); aggiornaScena(); }
+    premuto = null; return;
+  }
+  if (!premuto || e.button !== 0) return;
+  const clic = Math.hypot(e.clientX - premuto.x, e.clientY - premuto.y) < 5 && !premuto.gizmo;
+  premuto = null;
+  if (!clic) return;
+  if (quota.attiva) { puntoQuota(e); return; }
+  const h = colpisci(e, oggettiPicking({ fori: false }))[0];
+  if (!h) { seleziona(null); return; }
+  const p = pezzoDaOggetto(h.object);
+  if (p) { seleziona({ tipo: 'pezzo', id: p.id }); return; }
+  const sid = h.object.userData.scocca;
+  if (sid && sid !== S.vista.attiva) { S.vista.attiva = sid; seleziona(null); aggiornaScena(); disegnaSx(); }
+  else seleziona(null);
+});
+
+/* ----- quota ----- */
+function puntoQuota(e) {
+  preparaRaggio(e);
+  const obj = []; for (const v of Object.values(viste)) obj.push(v.gr); obj.push(pianoTerra);
+  let h = raggio.intersectObjects(obj, true).filter(h => visibile(h.object) && h.object.isMesh && (h.object.userData.tipo !== 'foro') && dentroTaglio(h.point))[0];
+  if (!h) return;
+  let P = h.point.clone();
+  if (document.getElementById('cAggancio')?.checked !== false && h.face && h.object.geometry) {
+    const pos = h.object.geometry.attributes.position; let best = 2.0, bp = null;
+    for (const i of [h.face.a, h.face.b, h.face.c]) {
+      const q = new V().fromBufferAttribute(pos, i).applyMatrix4(h.object.matrixWorld);
+      const d = q.distanceTo(P); if (d < best) { best = d; bp = q; }
+    }
+    if (bp) P = bp;
+  }
+  if (quota.punti.length >= 2) azzeraQuota(false);
+  quota.punti.push(P);
+  const pall = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff7a00, depthTest: false }));
+  pall.position.copy(P); pall.renderOrder = 20; quota.gruppo.add(pall);
+  const s = attiva();
+  const u = q => `(${fmt(q.x - s.ox)}; ${fmt(-q.y)}; ${fmt(q.z)})`;
+  const box = document.getElementById('quotaInfo'); box.style.display = 'block';
+  if (quota.punti.length === 2) {
+    const [a, b] = quota.punti;
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xff7a00, depthTest: false }));
+    l.renderOrder = 20; quota.gruppo.add(l);
+    const d = a.distanceTo(b);
+    const et = etichetta(fmt(d) + ' mm', 4, '#b34f00', '#fff8f0'); et.position.copy(a).add(b).multiplyScalar(0.5).add(new V(0, 0, 3));
+    quota.gruppo.add(et);
+    box.innerHTML = `<b>${fmt(d)} mm</b> &nbsp; Δx ${fmt(Math.abs(b.x - a.x))} · Δy ${fmt(Math.abs(b.y - a.y))} · Δz ${fmt(Math.abs(b.z - a.z))}<br><span class="tenue">da ${u(a)} a ${u(b)} (coordinate di «${s.nome}»)</span>`;
+  } else box.innerHTML = `Punto 1 ${u(P)} — clic sul secondo punto <label class="tenue"><input type="checkbox" id="cAggancio" checked> aggancia agli spigoli</label>`;
+}
+function azzeraQuota(tutto = true) {
+  [...quota.gruppo.children].forEach(smonta); quota.punti = [];
+  if (tutto) document.getElementById('quotaInfo').style.display = 'none';
+}
+function modoQuota(on) {
+  quota.attiva = on; document.getElementById('bQuota').classList.toggle('attivo', on);
+  canvas.style.cursor = on ? 'crosshair' : '';
+  if (!on) azzeraQuota(); else { const b = document.getElementById('quotaInfo'); b.style.display = 'block'; b.innerHTML = 'Quota: clic sul primo punto <label class="tenue"><input type="checkbox" id="cAggancio" checked> aggancia agli spigoli</label>'; }
+}
+
+/* ----- trascinare dalla libreria ----- */
+canvas.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+canvas.addEventListener('drop', e => {
+  e.preventDefault();
+  const id = e.dataTransfer.getData('text/plain');
+  const tipoSup = id.startsWith('sup:') ? id.slice(4) : null;
+  const L = tipoSup ? null : libDi(id); if (!L && !SUPPORTI[tipoSup]) return;
+  const h = colpisci(e, [...oggettiPicking({ fori: false, guscio: false }), pianoTerra])[0];
+  if (!h) return;
+  let base = pezzoDaOggetto(h.object), s = base ? scocca(base.scocca) : null;
+  if (!s) s = scocca(h.object.userData.scocca);
+  if (!s) s = S.scocche.find(x => h.point.x >= x.ox && h.point.x <= x.ox + x.guscio.larg && -h.point.y >= 0 && -h.point.y <= x.guscio.prof) || attiva();
+  const punto = new V(h.point.x - s.ox, -h.point.y, h.point.z);
+  if (tipoSup) aggiungiSupporto(tipoSup, s, punto, base && !eSupporto(base) && base.scocca === s.id ? base : null);
+  else aggiungiPezzo(L, s, punto, base);
+});
+function aggiungiPezzo(L, s, punto = null, base = null) {
+  const p = { id: uid(), lib: L.id, scocca: s.id, etichetta: null, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, appeso: L.appeso || null, scost: 0, sopra: null, bloccato: false };
+  S.pezzi.push(p);
+  const I = interno(s);
+  const dove = punto || I.min.clone().add(I.max).multiplyScalar(0.5);
+  const g = geoPezzo(p);
+  sposta(p, new V(dove.x - g.cc.x, dove.y - g.cc.y, 0));
+  if (base && base.scocca === s.id && !p.appeso) impilaSu(p, base);
+  else if (!p.appeso) { const g2 = geoPezzo(p); sposta(p, new V(0, 0, pavimento(s) - g2.cmin.z)); }
+  const pp = p.x, pq = p.y;
+  if (S.vista.passo) { p.x = r3(Math.round(p.x / S.vista.passo) * S.vista.passo); p.y = r3(Math.round(p.y / S.vista.passo) * S.vista.passo); if (base) { p.x = pp; p.y = pq; } }
+  if (p.appeso) zAppeso(p);
+  if (S.vista.dentro) tieniDentro(p);
+  S.vista.attiva = s.id;
+  sel = { tipo: 'pezzo', id: p.id };
+  aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+  messaggio(`Aggiunto «${L.nome}» in «${s.nome}».`);
+  return p;
+}
+
+/* ----- supporti stampati ----- */
+function nuovoSupporto(tipo, s, attacco = 'fondo') {
+  const p = { id: uid(), lib: null, sup: Object.assign({ tipo }, clona(SUPPORTI[tipo].param)), scocca: s.id, etichetta: null,
+    x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, appeso: attacco === 'coperchio' ? 'sotto' : 'fondo', livello: 'sostegni', scost: 0, sopra: null, regge: null, bloccato: false };
+  S.pezzi.push(p);
+  return p;
+}
+function centraSu(p, x, y) { const g = geoPezzo(p); sposta(p, new V(x - g.cc.x, y - g.cc.y, 0)); }
+// se il pezzo (libero) tocca già il fondo lo alza di «alzo» mm per fare posto al supporto
+function preparaRegge(q, alzo = 5) {
+  const s = scocca(q.scocca), g = geoPezzo(q);
+  if (!q.appeso && g.cmin.z - pavimento(s) < 0.5) { spostaConFigli(q, new V(0, 0, alzo)); return true; }
+  return false;
+}
+function fineSupporti(s, testo, selId) {
+  normalizza(s);
+  if (selId) sel = { tipo: 'pezzo', id: selId };
+  S.vista.attiva = s.id;
+  aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+  messaggio(testo);
+}
+function aggiungiSupporto(tipo, s, punto = null, regge = null) {
+  if (regge && regge.appeso === 'sopra') regge = null;
+  const att = 'fondo';
+  let alzato = false;
+  if (regge) alzato = preparaRegge(regge);
+  const p = nuovoSupporto(tipo, s, att);
+  const I = interno(s);
+  const dove = punto || I.min.clone().add(I.max).multiplyScalar(0.5);
+  if (regge) p.regge = regge.id;
+  centraSu(p, dove.x, dove.y);
+  if (!regge && S.vista.passo) { p.x = r3(Math.round(p.x / S.vista.passo) * S.vista.passo); p.y = r3(Math.round(p.y / S.vista.passo) * S.vista.passo); }
+  normalizza(s);
+  if (S.vista.dentro && !regge) tieniDentro(p);
+  fineSupporti(s, `Aggiunta «${SUPPORTI[tipo].nome}»` + (regge ? ` sotto «${nomePezzo(regge)}»: l'altezza segue il pezzo` : '') + (alzato ? ` (il pezzo è stato alzato di 5 mm per farle posto)` : '') + '.', p.id);
+  return p;
+}
+// supporti già pronti sotto un pezzo: rialzo pieno, colonnine agli angoli, squadrette ai lati
+function supportiSotto(q, modo) {
+  if (eSupporto(q) || q.appeso === 'sopra') { messaggio('Questo pezzo non si regge con un supporto.'); return; }
+  const s = scocca(q.scocca);
+  const alzato = preparaRegge(q);
+  const g = geoPezzo(q), att = 'fondo';
+  const W = g.cmax.x - g.cmin.x, D = g.cmax.y - g.cmin.y;
+  const nuovi = [];
+  if (modo === 'rialzo') {
+    const p = nuovoSupporto('blocco', s, att); p.sup.l = r3(W); p.sup.p = r3(D); p.regge = q.id; centraSu(p, g.cc.x, g.cc.y); nuovi.push(p);
+  } else if (modo === 'colonnine') {
+    const m = 3.5; // centro dei fori a 3,5 mm dai bordi, come le schede Raspberry (da correggere sulla scheda vera)
+    const xs = W > 2 * m + 6 ? [g.cmin.x + m, g.cmax.x - m] : [g.cc.x];
+    const ys = D > 2 * m + 6 ? [g.cmin.y + m, g.cmax.y - m] : [g.cc.y];
+    for (const x of xs) for (const y of ys) { const p = nuovoSupporto('colonnina', s, att); p.regge = q.id; centraSu(p, x, y); nuovi.push(p); }
+  } else if (modo === 'squadrette') {
+    for (const lato of [-1, 1]) {
+      const p = nuovoSupporto('squadretta', s, att); p.regge = q.id;
+      p.sup.l = r3(Math.min(20, Math.max(6, D * 0.6)));
+      p.rz = lato < 0 ? -90 : 90; // bordino verso l'esterno della scheda
+      const P = p.sup;
+      p.x = r3(lato < 0 ? g.cmin.x - P.spess : g.cmax.x + P.spess - P.p);
+      p.y = r3(g.cc.y - P.l / 2);
+      nuovi.push(p);
+    }
+  }
+  fineSupporti(s, `${nuovi.length} supporti sotto «${nomePezzo(q)}»: seguono il pezzo e la sua altezza` + (alzato ? '; il pezzo è stato alzato di 5 mm per far posto' : '') + '. Selezionali per spostarli o cambiarli.', q.id);
+}
+
+/* ======================= TASTIERA ======================= */
+window.addEventListener('keydown', e => {
+  if (e.key === 'Shift') gizmo.setRotationSnap(null);
+  const inCampo = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z') && !inCampo) { e.preventDefault(); e.shiftKey ? ripeti() : annulla(); return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y') && !inCampo) { e.preventDefault(); ripeti(); return; }
+  if (inCampo) return;
+  if (e.key === 'Escape') { if (quota.attiva) modoQuota(false); else seleziona(null); return; }
+  if (e.key === 't' || e.key === 'T') { impostaModoGizmo('translate'); return; }
+  if (e.key === 'r' || e.key === 'R') { impostaModoGizmo('rotate'); return; }
+  if (e.key === 'f' || e.key === 'F') { pannelli.pieno(); return; }
+  if (!sel) return;
+  const passo = e.shiftKey ? S.vista.passo : 0.1;
+  const freccia = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, -1, 0], ArrowDown: [0, 1, 0], PageUp: [0, 0, 1], PageDown: [0, 0, -1] }[e.key];
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); eliminaSelezione(); return; }
+  if (!freccia) return;
+  e.preventDefault();
+  if (sel.tipo === 'pezzo') {
+    const p = pezzo(sel.id); if (!p || p.bloccato) return;
+    const d = new V(...freccia).multiplyScalar(passo); if (p.appeso) d.z = 0;
+    spostaConFigli(p, d);
+  } else {
+    const s = scocca(sel.scocca), f = foro(s, sel.id); if (!f || f.segue) return;
+    // sul coperchio e sul fondo: frecce = x / y come la vista dall'alto; sulle pareti: su / giù = z
+    let du = freccia[0], dv = freccia[1];
+    if (!['coperchio', 'fondo'].includes(f.faccia)) { dv = -freccia[1] + freccia[2]; }
+    if (['sinistra', 'destra'].includes(f.faccia)) du = freccia[0];
+    f.u = r3(f.u + du * passo); f.v = r3(f.v + dv * passo);
+  }
+  aggiornaScena(); commitPresto();
+});
+window.addEventListener('keyup', e => { if (e.key === 'Shift') gizmo.setRotationSnap(Math.PI / 2); });
+function impostaModoGizmo(m) {
+  gizmo.setMode(m); riattaccaGizmo();
+  document.querySelectorAll('[data-gizmo]').forEach(b => b.classList.toggle('attivo', b.dataset.gizmo === m));
+}
+
+/* ======================= ANNULLA / SALVATAGGIO ======================= */
+let tSalva = null, tCommit = null;
+function commit() {
+  clearTimeout(tCommit);
+  const j = JSON.stringify(S);
+  if (storia.lista[storia.i] === j) return;
+  storia.lista = storia.lista.slice(0, storia.i + 1); storia.lista.push(j);
+  if (storia.lista.length > 150) storia.lista.shift();
+  storia.i = storia.lista.length - 1;
+  clearTimeout(tSalva); tSalva = setTimeout(salvaLocale, 400);
+  salvaFilePresto();
+  aggiornaBottoniStoria();
+}
+function commitPresto() { clearTimeout(tCommit); tCommit = setTimeout(commit, 500); }
+function salvaLocale() { try { localStorage.setItem(CHIAVE, JSON.stringify(S)); } catch (e) { /* niente */ } }
+function ripristina(j) {
+  const vista = S.vista; // la vista (camera, guscio trasparente...) resta quella attuale
+  S = JSON.parse(j); S.vista = Object.assign(vistaPredefinita(), S.vista);
+  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
+  aggiornaScena(); disegnaSx(); disegnaDx(); aggiornaBottoniStoria();
+  clearTimeout(tSalva); tSalva = setTimeout(salvaLocale, 400);
+  salvaFilePresto();
+}
+function annulla() { commit(); if (storia.i > 0) { storia.i--; ripristina(storia.lista[storia.i]); messaggio('Annullato.'); } }
+function ripeti() { if (storia.i < storia.lista.length - 1) { storia.i++; ripristina(storia.lista[storia.i]); messaggio('Ripetuto.'); } }
+function aggiornaBottoniStoria() {
+  document.getElementById('bAnnulla').disabled = storia.i <= 0;
+  document.getElementById('bRipeti').disabled = storia.i >= storia.lista.length - 1;
+}
+function sistemaStato(o) {
+  if (!o || !Array.isArray(o.scocche) || !Array.isArray(o.libreria) || !Array.isArray(o.pezzi)) throw new Error('il file non sembra un progetto del Banco Maiolica');
+  o.vista = Object.assign(vistaPredefinita(), o.vista || {});
+  o.libreria = o.libreria.map(sistemaLib);
+  for (const s of o.scocche) { s.fori = (s.fori || []).map(sistemaForo); s.fondo = Object.assign({ modo: 'sotto', segue: true, larg: 100, prof: 100, spess: 2, raggio: 6 }, s.fondo); s.ox = s.ox || 0; }
+  o.pezzi = o.pezzi.filter(p => (p.sup ? SUPPORTI[p.sup.tipo] : o.libreria.some(l => l.id === p.lib)) && o.scocche.some(s => s.id === p.scocca));
+  if (!o.scocche.some(s => s.id === o.vista.attiva)) o.vista.attiva = o.scocche[0]?.id;
+  return o;
+}
+
+/* ======================= FILE ======================= */
+function scarica(nome, dati, tipo) {
+  const blob = dati instanceof Blob ? dati : new Blob([dati], { type: tipo });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const oggi = () => new Date().toISOString().slice(0, 10);
+const nomeFile = s => s.replace(/[^\w\-]+/g, '_');
+const csvNum = n => (n === undefined || n === null || n === '') ? '' : String(r3(n)).replace('.', ',');
+const csvTxt = t => '"' + String(t ?? '').replace(/"/g, '""') + '"';
+function esportaCsvFori() {
+  const righe = [['scocca', 'nome', 'faccia', 'forma', 'diametro', 'larghezza', 'altezza', 'raggio angoli', 'centro u', 'centro v', 'u e v sono', 'provvisorio', 'segue il pezzo'].map(csvTxt).join(';')];
+  for (const s of S.scocche) for (const f of s.fori) {
+    const c = f.forma === 'cerchio';
+    righe.push([csvTxt(s.nome), csvTxt(f.nome), csvTxt(f.faccia), csvTxt(f.forma), c ? csvNum(f.d) : '', c ? '' : csvNum(f.larg), c ? '' : csvNum(f.alt), c ? '' : csvNum(f.raggio),
+      csvNum(f.u), csvNum(f.v), csvTxt(SPIEGA_FACCIA[f.faccia]), f.provvisorio ? 'sì' : 'no', csvTxt(f.segue ? nomePezzo(pezzo(f.segue)) : '')].join(';'));
+  }
+  scarica(`fori_maiolica_${oggi()}.csv`, '﻿' + righe.join('\r\n'), 'text/csv');
+}
+function descriviForme(L) {
+  return L.forme.map(f => f.tipo === 'cilindro' ? `cilindro Ø ${fmt(f.d)} x ${fmt(f.lung)} (${f.ruolo || 'corpo'})` : `scatola ${fmt(f.l)} x ${fmt(f.p)} x ${fmt(f.h)} (${f.ruolo || 'corpo'})`).join(' + ');
+}
+function esportaLista() {
+  const righe = [['pezzo', 'negozio', 'link', 'stato', 'quantità', 'usati', 'avanzano', 'misure', 'forme', 'usati in', 'note'].map(csvTxt).join(';')];
+  for (const L of S.libreria) {
+    const usati = S.pezzi.filter(p => p.lib === L.id);
+    const dove = S.scocche.map(s => { const n = usati.filter(p => p.scocca === s.id).length; return n ? `${s.nome}: ${n}` : null; }).filter(Boolean).join(', ');
+    righe.push([csvTxt(L.nome), csvTxt(L.negozio), csvTxt(linkDi(L).join(' ')), csvTxt(L.stato), L.qta, usati.length, L.qta - usati.length, csvTxt(MISURE[L.misure] || L.misure), csvTxt(descriviForme(L)), csvTxt(dove), csvTxt(L.note)].join(';'));
+  }
+  for (const s of S.scocche) for (const [k, t] of Object.entries(SUPPORTI)) {
+    for (const dv of ['sostegni', 'fondo', 'guscio']) {
+      const n = pezziDi(s).filter(p => eSupporto(p) && p.sup.tipo === k && dove(p) === dv).length;
+      if (n) righe.push([csvTxt(t.nome + ' stampata'), csvTxt('stampa 3D'), '', csvTxt(dv === 'sostegni' ? 'livello Sostegni (stampa a parte)' : 'unita al ' + dv), n, n, 0, '', '', csvTxt(s.nome), csvTxt(t.spiega)].join(';'));
+    }
+  }
+  scarica(`pezzi_maiolica_${oggi()}.csv`, '﻿' + righe.join('\r\n'), 'text/csv');
+}
+function esportaPng() {
+  renderer.render(scene, camera);
+  canvas.toBlob(b => scarica(`banco_maiolica_${oggi()}.png`, b), 'image/png');
+}
+function esportaStl() {
+  if (!CSG) messaggio('Attenzione: senza la libreria CSG lo STL non ha i fori.');
+  const ex = new STLExporter();
+  for (const s of S.scocche) {
+    const c = cache[s.id] || {};
+    // ricalcola subito, senza aspettare il ritardo
+    // i supporti stampati si uniscono al pezzo da cui nascono (fondo) o da cui pendono (guscio)
+    const sup = pezziDi(s).filter(eSupporto);
+    const conSup = (geo, quali) => {
+      const parti = [geo, ...quali.flatMap(geomStampa)].map(g => {
+        let x = g.index ? g.toNonIndexed() : g;
+        for (const k of Object.keys(x.attributes)) if (k !== 'position' && k !== 'normal') x.deleteAttribute(k);
+        if (!x.attributes.normal) x.computeVertexNormals();
+        return x;
+      });
+      return parti.length > 1 ? mergeGeometries(parti) : parti[0];
+    };
+    const geoG = conSup(calcolaGuscio(s), sup.filter(p => p.appeso === 'sotto'));
+    const geoF = conSup(calcolaFondo(s), sup.filter(p => dove(p) === 'fondo'));
+    const sost = sup.filter(p => dove(p) === 'sostegni');
+    const file = [['guscio', geoG], ['fondo', geoF]];
+    if (sost.length) { const [a, ...b] = sost; const g0 = geomStampa(a); const gS = conSup(g0.length > 1 ? mergeGeometries(g0) : g0[0], b); file.push(['sostegni', gS]); }
+    for (const [nome, geo] of file) {
+      const m = new THREE.Mesh(geo); m.updateMatrixWorld();
+      const dati = ex.parse(m, { binary: true });
+      scarica(`${nome}_${nomeFile(s.nome)}.stl`, new Blob([dati], { type: 'model/stl' }));
+      geo.dispose();
+    }
+  }
+  messaggio('STL esportati: guscio, fondo e sostegni di ogni scocca, separati, con i fori e i supporti stampati. Il guscio è fatto di pezzi chiusi che si toccano (coperchio, pareti, angoli): lo slicer li unisce. Coordinate: x come i disegni, y negativa verso il davanti, z in alto.');
+}
+
+/* ======================= PANNELLI ======================= */
+function el(tag, attr = {}, ...figli) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'selected') e[k] = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const f of figli.flat(Infinity)) if (f !== null && f !== undefined && f !== false) e.append(f.nodeType ? f : document.createTextNode(String(f)));
+  return e;
+}
+let rinfreschi = [];
+function aggiornaInfo() { for (const f of rinfreschi) { try { f(); } catch (e) { /* elemento sparito */ } } }
+const vivo = fn => { const s = el('span'); const r = () => { const v = fn(); if (typeof v === 'string') { if (s.textContent !== v) s.textContent = v; } else { s.replaceChildren(v); } }; r(); rinfreschi.push(r); return s; };
+function dopoModifica() { aggiornaScena(); }
+
+function campoNum(etich, get, set, o = {}) {
+  const { min = 0, max = 200, passo = 0.5, cursore = true, unita = 'mm', disabilitato = () => false, dopo = dopoModifica } = o;
+  const inp = el('input', { type: 'text', class: 'num', inputmode: 'decimal', value: fmtIn(get()) });
+  const rng = cursore ? el('input', { type: 'range', min, max, step: passo, value: get() }) : el('span');
+  const applica = v => { if (!isFinite(v)) return; set(v); dopo(); };
+  inp.addEventListener('input', () => { const v = leggiNum(inp.value); if (isFinite(v)) { applica(v); if (cursore) rng.value = v; } });
+  inp.addEventListener('change', () => { inp.value = fmtIn(get()); commit(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); const st = e.shiftKey ? 0.1 : passo;
+    const v = r3(get() + (e.key === 'ArrowUp' ? st : -st)); applica(v); inp.value = fmtIn(get()); commitPresto();
+  });
+  if (cursore) { rng.addEventListener('input', () => { const v = parseFloat(rng.value); inp.value = fmtIn(v); applica(v); }); rng.addEventListener('change', commit); }
+  const r = () => {
+    const v = get(), dis = disabilitato();
+    if (document.activeElement !== inp) inp.value = fmtIn(v);
+    if (cursore && document.activeElement !== rng) rng.value = v;
+    inp.disabled = dis; if (cursore) rng.disabled = dis;
+  };
+  r(); rinfreschi.push(r);
+  return el('div', { class: 'riga' }, el('label', {}, etich), inp, rng, el('span', { class: 'u' }, unita));
+}
+function campoSel(etich, opzioni, get, set, dopo = () => { aggiornaScena(); commit(); }) {
+  const s = el('select', { onchange: () => { set(s.value); dopo(); } }, opzioni.map(([v, t]) => el('option', { value: v, selected: String(get()) === String(v) }, t)));
+  return el('div', { class: 'riga senza' }, el('label', {}, etich), s);
+}
+function campoTesto(etich, get, set, dopo = () => { }) {
+  const i = el('input', { type: 'text', value: get() ?? '', style: 'width:100%' });
+  i.addEventListener('input', () => { set(i.value); dopo(); });
+  i.addEventListener('change', commit);
+  return el('div', { class: 'riga senza' }, el('label', {}, etich), i);
+}
+function bottoni(...b) { return el('div', { class: 'bottoni' }, ...b); }
+function btn(testo, fn, extra = {}) { return el('button', Object.assign({ onclick: fn }, extra), testo); }
+
+function disegnaSx() {
+  rinfreschi = [];
+  document.querySelectorAll('#schede button').forEach(b => b.classList.toggle('attivo', b.dataset.scheda === scheda));
+  const c = document.getElementById('contenutoSx');
+  c.replaceChildren(({ scocca: pannelloScocca, fori: pannelloFori, libreria: pannelloLibreria, sistemati: pannelloSistemati })[scheda]());
+  disegnaDx(false);
+  if (scheda === 'libreria') evidenziaLibreria();
+}
+function selettoreScocca() {
+  return el('div', { class: 'riga senza' }, el('label', {}, 'Scocca attiva'),
+    el('select', { onchange: e => { S.vista.attiva = e.target.value; sel = null; aggiornaScena(); disegnaSx(); centra(); } },
+      S.scocche.map(s => el('option', { value: s.id, selected: s.id === S.vista.attiva }, s.nome))));
+}
+
+function pannelloScocca() {
+  const s = attiva(); const G = s.guscio, F = s.fondo, vs = S.vista;
+  const nuovaScocca = () => {
+    const ox = Math.max(...S.scocche.map(x => x.ox + x.guscio.larg)) + 15;
+    const n = { id: 'sc_' + uid(), nome: 'Scocca nuova', ox, guscio: { larg: 100, prof: 80, alt: 30, pareti: 2, coperchio: 2, raggio: 6 }, fondo: { modo: 'sotto', segue: true, larg: 100, prof: 80, spess: 2, raggio: 6 }, fori: [] };
+    S.scocche.push(n); S.vista.attiva = n.id; aggiornaScena(); commit(); disegnaSx(); inquadra(DIREZIONI.prospettiva);
+  };
+  const duplica = () => {
+    const n = clona(s); n.id = 'sc_' + uid(); n.nome += ' (copia)'; n.ox = Math.max(...S.scocche.map(x => x.ox + x.guscio.larg)) + 15;
+    n.fori.forEach(f => { f.id = uid(); f.segue = null; });
+    S.scocche.push(n); S.vista.attiva = n.id; aggiornaScena(); commit(); disegnaSx(); inquadra(DIREZIONI.prospettiva);
+  };
+  const togli = () => {
+    if (S.scocche.length < 2) { messaggio('Serve almeno una scocca.'); return; }
+    const n = pezziDi(s).length;
+    if (!confirm(`Togliere «${s.nome}»${n ? ` e i ${n} pezzi sistemati dentro` : ''}? (si può annullare con Ctrl+Z)`)) return;
+    S.pezzi = S.pezzi.filter(p => p.scocca !== s.id); S.scocche = S.scocche.filter(x => x !== s);
+    S.vista.attiva = S.scocche[0].id; sel = null; aggiornaScena(); commit(); disegnaSx();
+  };
+  const preset = id => { const n = aggiungiPreset(id); S.vista.attiva = n.id; aggiornaScena(); commit(); disegnaSx(); inquadra(DIREZIONI.prospettiva); };
+  const dimI = () => `${fmt(G.larg - 2 * G.pareti)} × ${fmt(G.prof - 2 * G.pareti)} mm`;
+  return el('div', {},
+    el('h3', {}, 'Scocche del progetto'),
+    selettoreScocca(),
+    bottoni(btn('+ Nuova', nuovaScocca), btn('Duplica', duplica), btn('Togli', togli, { class: 'pericolo' })),
+    el('div', { class: 'tenue' }, 'Aggiungi da preset: ', btn('Modulo comandi', () => preset('comandi'), { class: 'piccolo' }), ' ', btn('Modulo tasti', () => preset('tasti'), { class: 'piccolo' })),
+    (window.DATI_MAIOLICA.sostegni || {})[s.id.split('_')[0]] ? bottoni(btn('+ Sostegni di base', () => {
+      const n = sostegniBase(s, s.id.split('_')[0]);
+      aggiornaScena(); commit(); disegnaSx();
+      messaggio(n ? `Aggiunti ${n} sostegni in «${s.nome}» (livello Sostegni).` : 'I sostegni di base ci sono già (stesse etichette).');
+    }, { title: 'Mette i sostegni proposti per questo modulo: quelli che ci sono già (stessa etichetta) restano come sono' })) : null,
+    campoTesto('Nome', () => s.nome, v => { s.nome = v; }, () => { clearTimeout(s._t); s._t = setTimeout(aggiornaScena, 300); }),
+    campoNum('Posizione nel banco (x)', () => s.ox, v => { s.ox = v; }, { min: -50, max: 600, passo: 1 }),
+    el('h3', {}, 'Guscio (coperchio + 4 pareti)'),
+    campoNum('Larghezza X', () => G.larg, v => { G.larg = Math.max(10, v); }, { min: 20, max: 300 }),
+    campoNum('Profondità Y', () => G.prof, v => { G.prof = Math.max(10, v); }, { min: 20, max: 300 }),
+    campoNum('Altezza Z (col fondo)', () => G.alt, v => { G.alt = Math.max(G.coperchio + F.spess + 1, v); }, { min: 8, max: 120 }),
+    campoNum('Spessore pareti', () => G.pareti, v => { G.pareti = Math.max(0.4, v); }, { min: 0.4, max: 8, passo: 0.1 }),
+    campoNum('Spessore coperchio', () => G.coperchio, v => { G.coperchio = Math.max(0.4, v); }, { min: 0.4, max: 8, passo: 0.1 }),
+    campoNum('Raggio angoli', () => G.raggio, v => { G.raggio = Math.max(0, v); }, { min: 0, max: 30, passo: 0.5 }),
+    el('h3', {}, 'Fondo (lastra piatta)'),
+    campoSel('Montaggio', [['sotto', 'sotto le pareti'], ['incassato', 'incassato tra le pareti']], () => F.modo, v => { F.modo = v; }, () => { aggiornaScena(); commit(); }),
+    el('div', { class: 'riga senza' }, el('label', {}, 'Misure dal guscio'),
+      el('label', {}, el('input', { type: 'checkbox', checked: F.segue, onchange: e => { F.segue = e.target.checked; aggiornaScena(); commit(); } }), ' larghezza, profondità e raggio seguono il guscio')),
+    campoNum('Larghezza', () => F.larg, v => { F.larg = v; }, { min: 10, max: 300, disabilitato: () => F.segue }),
+    campoNum('Profondità', () => F.prof, v => { F.prof = v; }, { min: 10, max: 300, disabilitato: () => F.segue }),
+    campoNum('Spessore', () => F.spess, v => { F.spess = Math.max(0.4, v); }, { min: 0.4, max: 8, passo: 0.1 }),
+    campoNum('Raggio angoli', () => F.raggio, v => { F.raggio = Math.max(0, v); }, { min: 0, max: 30, disabilitato: () => F.segue }),
+    el('h3', {}, 'Misure interne utili'),
+    el('div', { class: 'info' },
+      el('div', {}, 'Larghezza interna: ', el('b', {}, vivo(() => fmt(G.larg - 2 * G.pareti) + ' mm'))),
+      el('div', {}, 'Profondità interna: ', el('b', {}, vivo(() => fmt(G.prof - 2 * G.pareti) + ' mm'))),
+      el('div', {}, 'Altezza libera tra fondo e coperchio: ', el('b', {}, vivo(() => fmt(G.alt - F.spess - G.coperchio) + ' mm'))),
+      el('div', { class: 'tenue' }, vivo(() => `pavimento a z ${fmt(F.spess)}, sotto del coperchio a z ${fmt(G.alt - G.coperchio)}; fondo ${fmt(F.larg)} × ${fmt(F.prof)} × ${fmt(F.spess)} ${F.modo === 'sotto' ? 'sotto le pareti' : 'incassato'}`)),
+      el('div', { class: 'tenue' }, vivo(() => CSG ? `fori tagliati: ${s.fori.length} (ultimo calcolo ${fmt(ultimoCSG, 0)} ms)` : 'CSG non caricato: fori solo disegnati'))),
+    el('h3', {}, 'Vista'),
+    campoSel('Guscio', [['visibile', 'visibile'], ['trasparente', 'trasparente'], ['nascosto', 'nascosto']], () => vs.guscio, v => { vs.guscio = v; }, () => { applicaVista(); salvaLocale(); }),
+    campoNum('Opacità', () => vs.opacita, v => { vs.opacita = Math.min(1, Math.max(0.05, v)); }, { min: 0.05, max: 1, passo: 0.05, unita: '', dopo: () => applicaVista() }),
+    campoNum('Esploso (alza il guscio)', () => vs.esploso, v => { vs.esploso = Math.max(0, v); }, { min: 0, max: 80, passo: 1 }),
+    campoSel('Sezione', [['no', 'nessuna'], ['x', 'piano su X'], ['y', 'piano su Y']], () => vs.sezione, v => { vs.sezione = v; }, () => { applicaVista(); }),
+    campoNum('Posizione del taglio', () => vs.sezPos, v => { vs.sezPos = v; }, { min: -5, max: 300, passo: 0.5, dopo: () => applicaVista() }),
+    el('div', { class: 'riga senza' }, el('label', {}, ''), el('label', {}, el('input', { type: 'checkbox', checked: vs.sezInverti, onchange: e => { vs.sezInverti = e.target.checked; applicaVista(); } }), ' inverti il lato tagliato')),
+    el('div', { class: 'riga senza' }, el('label', {}, ''), el('label', {}, el('input', { type: 'checkbox', checked: vs.etichetteStima === true, onchange: e => { vs.etichetteStima = e.target.checked; aggiornaScena(); } }), ' etichette «stima» sui pezzi')),
+    el('div', { class: 'spiega' }, 'Sezione su X: resta la parte a sinistra del piano (x nelle coordinate della scocca attiva). Su Y: resta la parte verso il retro. «Inverti» tiene l\'altra.'),
+  );
+}
+
+function pannelloFori() {
+  const s = attiva();
+  const opzPezzi = () => [['', '—'], ...pezziDi(s).map(p => [p.id, nomePezzo(p)])];
+  const nuovo = () => {
+    const f = sistemaForo({ nome: 'Foro ' + (s.fori.length + 1), u: s.guscio.larg / 2, v: s.guscio.prof / 2 });
+    s.fori.push(f); sel = { tipo: 'foro', id: f.id, scocca: s.id }; aggiornaScena(); commit(); disegnaSx();
+  };
+  const tab = el('table', { class: 'fori' },
+    el('thead', {}, el('tr', {}, ['Nome', 'Faccia', 'Forma', 'Ø / L', 'H', 'r', 'u', 'v', 'Prov.', 'Segue', ''].map(t => el('th', {}, t)))),
+    el('tbody', {}, s.fori.map(f => rigaForo(s, f, opzPezzi))));
+  return el('div', {},
+    el('h3', {}, 'Fori'), selettoreScocca(),
+    bottoni(btn('+ Nuovo foro', nuovo), el('span', { class: 'tenue' }, vivo(() => `${s.fori.length} fori, ${s.fori.filter(f => f.provvisorio).length} provvisori`))),
+    el('div', { class: 'spiega' }, el('b', {}, 'Posizione del centro (u, v): '), el('br'),
+      'coperchio e fondo: u = x, v = y (dal retro)', el('br'), 'retro e davanti: u = x, v = z (altezza dal fondo)', el('br'), 'sinistra e destra: u = y (dal retro), v = z',
+      el('br'), 'Rettangolo: L lungo u, H lungo v, r = raggio degli angoli. In giallo i fori provvisori.'),
+    el('div', { style: 'overflow-x:auto' }, tab));
+}
+function rigaForo(s, f, opzPezzi) {
+  const tr = el('tr', { class: [sel?.id === f.id ? 'sel' : '', f.provvisorio ? 'prov' : ''].join(' '), 'data-foro': f.id });
+  const selez = () => { if (sel?.id !== f.id) { sel = { tipo: 'foro', id: f.id, scocca: s.id }; document.querySelectorAll('table.fori tr').forEach(r => r.classList.toggle('sel', r.dataset.foro === f.id)); aggiornaScena(); disegnaDx(); } };
+  tr.addEventListener('focusin', selez); tr.addEventListener('click', selez);
+  const num = (k, dis = () => false) => {
+    const i = el('input', { type: 'text', class: 'n', value: fmtIn(f[k]), inputmode: 'decimal' });
+    i.addEventListener('input', () => { const v = leggiNum(i.value); if (isFinite(v)) { f[k] = v; aggiornaScena(); } });
+    i.addEventListener('change', () => { i.value = fmtIn(f[k]); commit(); });
+    i.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (i.disabled) return; f[k] = r3(f[k] + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 0.1 : 0.5)); i.value = fmtIn(f[k]); aggiornaScena(); commitPresto(); } });
+    rinfreschi.push(() => { if (document.activeElement !== i) i.value = fmtIn(f[k]); i.disabled = dis(); });
+    i.disabled = dis();
+    return el('td', {}, i);
+  };
+  const circ = () => f.forma === 'cerchio';
+  const nome = el('input', { type: 'text', value: f.nome, style: 'min-width:62px' });
+  nome.addEventListener('input', () => { f.nome = nome.value; }); nome.addEventListener('change', () => { commit(); disegnaDx(); });
+  const selF = (k, opz, dopo) => el('td', {}, el('select', { onchange: e => { f[k] = e.target.value || null; dopo && dopo(); aggiornaScena(); commit(); disegnaSx(); } }, opz.map(([v, t]) => el('option', { value: v, selected: String(f[k] ?? '') === String(v) }, t))));
+  tr.append(
+    el('td', {}, nome),
+    selF('faccia', FACCE.map(x => [x, x])),
+    selF('forma', [['cerchio', 'cerchio'], ['rettangolo', 'rett.']]),
+    el('td', {}, circ() ? num('d').firstChild : num('larg').firstChild),
+    num('alt', circ), num('raggio', circ), num('u', () => !!f.segue), num('v', () => !!f.segue),
+    el('td', {}, el('input', { type: 'checkbox', checked: f.provvisorio, onchange: e => { f.provvisorio = e.target.checked; tr.classList.toggle('prov', f.provvisorio); aggiornaScena(); commit(); } })),
+    selF('segue', opzPezzi()),
+    el('td', {}, el('button', { class: 'piccolo pericolo', title: 'Elimina il foro', onclick: e => { e.stopPropagation(); s.fori = s.fori.filter(x => x !== f); if (sel?.id === f.id) sel = null; aggiornaScena(); commit(); disegnaSx(); } }, '✕')));
+  return tr;
+}
+
+const espansi = new Set();
+function pannelloLibreria() {
+  const s = attiva();
+  const nuovo = () => {
+    const L = sistemaLib({ nome: 'Pezzo nuovo', breve: 'Nuovo', forme: [{ tipo: 'scatola', l: 10, p: 10, h: 10, x: 0, y: 0, z: 0, ruolo: 'corpo' }] });
+    S.libreria.push(L); espansi.add(L.id); commit(); disegnaSx();
+  };
+  return el('div', {},
+    el('h3', {}, 'Libreria dei pezzi'),
+    el('div', { class: 'spiega' }, 'Trascina un pezzo sulla scena, oppure «+» lo mette al centro della scocca attiva (', el('b', {}, attiva().nome), '). Se cambi le misure qui cambiano tutte le copie già sistemate. Contorno tratteggiato = misure stimate.'),
+    el('h3', {}, 'Supporti stampati'),
+    el('div', { class: 'spiega' }, 'Fanno parte della scocca e finiscono nello STL (nascono dal fondo o pendono dal coperchio). Trascinali sotto un pezzo: lo reggono e la loro altezza si adatta da sola. Per un pezzo selezionato ci sono anche i pulsanti «Supporti sotto» a destra.'),
+    Object.entries(SUPPORTI).map(([k, t]) => {
+      const c = el('div', { class: 'carta' + (chiaveLibSel() === 'sup:' + k ? ' sel' : ''), draggable: 'true', 'data-lib': 'sup:' + k },
+        el('div', { class: 'tit' }, el('span', { class: 'camp', style: `background:${COLORE_SUP}` }), el('b', {}, t.nome),
+          btn('+ Aggiungi', () => aggiungiSupporto(k, attiva()), { class: 'piccolo', title: 'Al centro della scocca attiva, sul fondo' })),
+        el('div', { class: 'tenue' }, t.spiega));
+      c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'sup:' + k); e.dataTransfer.effectAllowed = 'copy'; });
+      return c;
+    }),
+    el('h3', {}, 'Pezzi'),
+    bottoni(btn('+ Pezzo nuovo', nuovo)),
+    S.libreria.map(L => cartaLib(L, s)));
+}
+// i link d'acquisto: solo indirizzi http(s), il testo è il nome del sito
+function linkDi(L) { return String(L.link || '').split(/\s+/).filter(u => /^https?:\/\/\S+$/i.test(u)); }
+function vistaLink(L) {
+  const l = linkDi(L);
+  if (!l.length) return null;
+  return el('div', { class: 'link' }, '🛒 ', l.map(u => {
+    let t = u; try { t = new URL(u).hostname.replace(/^www\./, ''); } catch (e) { }
+    return el('a', { href: u, target: '_blank', rel: 'noopener noreferrer', title: u, draggable: 'false' }, t);
+  }));
+}
+// la carta della libreria del pezzo selezionato si colora (e si porta in vista)
+function chiaveLibSel() {
+  if (sel?.tipo !== 'pezzo') return null;
+  const p = pezzo(sel.id); if (!p) return null;
+  return p.sup ? 'sup:' + p.sup.tipo : p.lib;
+}
+function evidenziaLibreria(scorri = true) {
+  const k = chiaveLibSel();
+  let trovata = null;
+  document.querySelectorAll('#contenutoSx .carta[data-lib]').forEach(c => { const si = c.dataset.lib === k; c.classList.toggle('sel', si); if (si) trovata = c; });
+  if (trovata && scorri) trovata.scrollIntoView({ block: 'nearest' });
+}
+function cartaLib(L, s) {
+  const usati = () => S.pezzi.filter(p => p.lib === L.id).length;
+  const carta = el('div', { class: 'carta' + (chiaveLibSel() === L.id ? ' sel' : ''), draggable: 'true', 'data-lib': L.id });
+  carta.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', L.id); e.dataTransfer.effectAllowed = 'copy'; });
+  const aperto = espansi.has(L.id);
+  const ridisegna = () => { carta.replaceWith(cartaLib(L, s)); };
+  carta.append(...[
+    el('div', { class: 'tit' },
+      el('span', { class: 'camp', style: `background:${L.colore}` }),
+      el('b', {}, L.nome),
+      vivo(() => { const u = usati(); return el('span', { class: 'conta' + (u > L.qta ? ' pieno' : ''), title: 'usati / quantità' }, `${u}/${L.qta}`); })),
+    el('div', { class: 'tenue' }, descriviForme(L)),
+    el('div', { class: 'bottoni' },
+      el('span', { class: 'badge ' + (L.misure === 'stima' ? 'stima' : L.misure === 'calibro' ? 'calibro' : '') }, MISURE[L.misure] || L.misure),
+      el('span', { class: 'badge ' + (L.stato === 'da comprare' ? 'dacomprare' : L.stato === 'arrivato' ? 'arrivato' : '') }, L.stato),
+      L.negozio ? el('span', { class: 'badge' }, L.negozio) : null,
+      L.appeso ? el('span', { class: 'badge' }, L.appeso === 'sotto' ? 'appeso sotto il coperchio' : 'sopra il coperchio') : null),
+    vistaLink(L),
+    L.note ? el('div', { class: 'tenue' }, L.note) : null,
+    bottoni(
+      btn('+ Aggiungi', () => aggiungiPezzo(L, attiva()), { class: 'piccolo', title: 'Aggiungi alla scocca attiva' }),
+      btn(aperto ? 'Chiudi' : 'Modifica', () => { aperto ? espansi.delete(L.id) : espansi.add(L.id); ridisegna(); }, { class: 'piccolo' }),
+      btn('Duplica', () => { const n = clona(L); n.id = uid(); n.nome += ' (copia)'; S.libreria.splice(S.libreria.indexOf(L) + 1, 0, n); espansi.add(n.id); commit(); disegnaSx(); }, { class: 'piccolo' }),
+      btn('✕', () => {
+        const n = usati();
+        if (!confirm(`Togliere «${L.nome}» dalla libreria${n ? ` e le ${n} copie sistemate` : ''}?`)) return;
+        S.pezzi.filter(p => p.lib === L.id).forEach(p => eliminaPezzo(p, false));
+        S.libreria = S.libreria.filter(x => x !== L); aggiornaScena(); commit(); disegnaSx();
+      }, { class: 'piccolo pericolo', title: 'Togli dalla libreria' })),
+    aperto ? editorLib(L, ridisegna) : null].filter(Boolean));
+  return carta;
+}
+function editorLib(L, ridisegna) {
+  const cambia = () => { aggiornaScena(); };
+  const forme = el('div', {});
+  const disegnaForme = () => {
+    forme.replaceChildren(...L.forme.map((f, i) => {
+      const n = (k, tit) => {
+        const inp = el('input', { type: 'text', class: 'n', value: fmtIn(f[k]), title: tit });
+        inp.addEventListener('input', () => { const v = leggiNum(inp.value); if (isFinite(v)) { f[k] = v; cambia(); } });
+        inp.addEventListener('change', () => { commit(); });
+        return el('span', {}, tit + ' ', inp);
+      };
+      const tipo = el('select', { onchange: e => { f.tipo = e.target.value; if (f.tipo === 'cilindro') Object.assign(f, { d: f.d || 6, lung: f.lung || 10, asse: f.asse || '+z' }); else Object.assign(f, { l: f.l || 10, p: f.p || 10, h: f.h || 10 }); cambia(); commit(); disegnaForme(); } },
+        [['scatola', 'scatola'], ['cilindro', 'cilindro']].map(([v, t]) => el('option', { value: v, selected: f.tipo === v }, t)));
+      const ruolo = el('select', { onchange: e => { f.ruolo = e.target.value; cambia(); commit(); } },
+        [['corpo', 'corpo'], ['albero', 'albero'], ['boccola', 'boccola']].map(([v, t]) => el('option', { value: v, selected: (f.ruolo || 'corpo') === v }, t)));
+      const asse = el('select', { onchange: e => { f.asse = e.target.value; cambia(); commit(); } }, Object.keys(ASSI).map(a => el('option', { value: a, selected: f.asse === a }, a)));
+      return el('div', { class: 'forma' }, tipo,
+        f.tipo === 'cilindro' ? [n('d', 'Ø'), n('lung', 'lung.'), el('span', {}, 'asse ', asse)] : [n('l', 'L'), n('p', 'P'), n('h', 'H')],
+        n('x', 'x'), n('y', 'y'), n('z', 'z'), ruolo,
+        btn('✕', () => { if (L.forme.length < 2) return; L.forme.splice(i, 1); cambia(); commit(); disegnaForme(); }, { class: 'piccolo pericolo' }));
+    }));
+  };
+  disegnaForme();
+  const testo = (etich, k) => campoTesto(etich, () => L[k], v => { L[k] = v; });
+  return el('div', { class: 'editor' },
+    testo('Nome', 'nome'), testo('Nome breve', 'breve'), testo('Negozio', 'negozio'),
+    el('div', { class: 'riga senza' }, el('label', { title: 'Uno o più indirizzi (https://…), separati da spazi o a capo' }, 'Link d\'acquisto'),
+      el('textarea', { rows: 2, placeholder: 'https://…', oninput: e => { L.link = e.target.value.trim(); }, onchange: () => { commit(); ridisegna(); disegnaDx(); } }, L.link || '')),
+    campoNum('Quantità', () => L.qta, v => { L.qta = Math.max(0, Math.round(v)); }, { cursore: false, unita: 'pz', passo: 1, dopo: () => aggiornaInfo() }),
+    campoSel('Stato', STATI.map(x => [x, x]), () => L.stato, v => { L.stato = v; }, () => { commit(); }),
+    campoSel('Misure', Object.entries(MISURE), () => L.misure, v => { L.misure = v; }, () => { aggiornaScena(); commit(); }),
+    el('div', { class: 'riga senza' }, el('label', {}, 'Colore'), el('input', { type: 'color', value: L.colore, oninput: e => { L.colore = e.target.value; aggiornaScena(); }, onchange: commit })),
+    campoSel('Di solito', [['', 'libero'], ['sotto', 'appeso sotto il coperchio'], ['sopra', 'sopra il coperchio']], () => L.appeso || '', v => { L.appeso = v || null; }, () => { commit(); }),
+    el('div', { class: 'riga senza' }, el('label', {}, 'Note'), el('textarea', { rows: 2, oninput: e => { L.note = e.target.value; }, onchange: commit }, L.note || '')),
+    el('div', { class: 'tenue' }, 'Forme (mm, sistema locale del pezzo: boccole verso il retro = asse -y; x, y, z = angolo minimo della scatola o centro della base del cilindro):'),
+    forme,
+    bottoni(btn('+ Scatola', () => { L.forme.push({ tipo: 'scatola', l: 10, p: 10, h: 5, x: 0, y: 0, z: 0, ruolo: 'corpo' }); cambia(); commit(); disegnaForme(); }, { class: 'piccolo' }),
+      btn('+ Cilindro', () => { L.forme.push({ tipo: 'cilindro', d: 6, lung: 10, asse: '+z', x: 0, y: 0, z: 0, ruolo: 'albero' }); cambia(); commit(); disegnaForme(); }, { class: 'piccolo' }),
+      btn('Fatto', () => { espansi.delete(L.id); disegnaSx(); }, { class: 'piccolo' })));
+}
+
+function pannelloSistemati() {
+  return el('div', {},
+    el('h3', {}, 'Pezzi sistemati'),
+    S.scocche.map(s => el('div', {},
+      el('div', { style: 'margin-top:8px;font-weight:600;color:' + (s.id === S.vista.attiva ? '#1f4e9a' : '#444') }, `${s.nome} (${pezziDi(s).filter(p => !eSupporto(p)).length} pezzi, ${pezziDi(s).filter(eSupporto).length} supporti)`),
+      [...pezziDi(s).filter(p => !eSupporto(p)), ...pezziDi(s).filter(eSupporto)].map(p => {
+        const L = defDi(p);
+        return el('div', { class: 'lista-el' + (sel?.tipo === 'pezzo' && sel.id === p.id ? ' sel' : ''), onclick: () => seleziona({ tipo: 'pezzo', id: p.id }) },
+          el('span', { class: 'camp', style: `background:${L.colore}` }),
+          el('span', { style: 'flex:1' }, eSupporto(p) ? '▤ ' : '', nomePezzo(p), el('span', { class: 'tenue' }, eSupporto(p) ? ' · ' + dove(p) + (p.regge && pezzo(p.regge) ? ', regge ' + nomePezzo(pezzo(p.regge)) : '') : ' · ' + L.breve)),
+          vivo(() => mappaConflitti.has(p.id) ? el('span', { class: 'x', title: mappaConflitti.get(p.id).join(', ') }, '⚠') : el('span')),
+          p.bloccato ? el('span', { title: 'bloccato' }, '🔒') : null);
+      }))));
+}
+
+/* ----- pannello di destra: selezione e controlli ----- */
+let rinfreschiDx = [];
+function disegnaDx(rifaiSx = true) {
+  // i rinfreschi del pannello destro si tengono separati
+  rinfreschi = rinfreschi.filter(f => !rinfreschiDx.includes(f));
+  const prima = rinfreschi.length;
+  const c = document.getElementById('selezione');
+  let contenuto;
+  if (sel?.tipo === 'pezzo' && pezzo(sel.id)) contenuto = pannelloPezzo(pezzo(sel.id));
+  else if (sel?.tipo === 'foro' && scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id)) contenuto = pannelloForo(scocca(sel.scocca), foro(scocca(sel.scocca), sel.id));
+  else contenuto = pannelloRiepilogo();
+  c.replaceChildren(contenuto);
+  rinfreschiDx = rinfreschi.slice(prima);
+}
+function pannelloRiepilogo() {
+  const s = attiva(); const G = s.guscio;
+  return el('div', {},
+    el('h3', {}, 'Nessuna selezione'),
+    el('div', { class: 'spiega' }, 'Clic su un pezzo o su un foro per sceglierlo. I pezzi in rosso si toccano o escono dalla scocca (riquadri d\'ingombro dei corpi; alberi e boccole non contano).'),
+    el('h3', {}, 'Controlli: ' + s.nome),
+    el('div', { class: 'info' },
+      el('div', {}, 'Interno: ', el('b', {}, vivo(() => `${fmt(G.larg - 2 * G.pareti)} × ${fmt(G.prof - 2 * G.pareti)} × ${fmt(G.alt - G.coperchio - s.fondo.spess)} mm`))),
+      el('div', {}, 'Pezzi: ', vivo(() => String(pezziDi(s).length)))),
+    vivo(() => {
+      const l = conflitti(s);
+      if (!l.length) return el('div', { class: 'ok' }, '✓ nessun pezzo si tocca o esce dalla scocca');
+      return el('div', {}, el('div', { class: 'conflitto' }, `⚠ ${l.length} problemi:`),
+        ...l.map(c => el('div', { class: 'lista-el', onclick: () => seleziona({ tipo: 'pezzo', id: c.a.id }) }, el('span', { class: 'x' }, '•'), c.b ? `${nomePezzo(c.a)} si tocca con ${nomePezzo(c.b)}` : `${nomePezzo(c.a)} esce dalla scocca`)));
+    }),
+    el('h3', {}, 'Pile'),
+    vivo(() => {
+      const basi = pezziDi(s).filter(p => !p.sopra && figliDi(p).length);
+      if (!basi.length) return el('div', { class: 'tenue' }, 'nessuna pila');
+      return el('div', {}, ...basi.map(b => { const pl = pila(b); return el('div', {}, `${nomePezzo(b)} + ${pl.n - 1}: alta ${fmt(pl.altezza)} mm, cima a z ${fmt(pl.cima)} (libero sotto il coperchio ${fmt(sottoCoperchio(s) - pl.cima)})`); }));
+    }));
+}
+function pannelloPezzo(p) {
+  if (eSupporto(p)) return pannelloSupporto(p);
+  const L = defDi(p), s = scocca(p.scocca), G = s.guscio;
+  const g = () => geoPezzo(p);
+  const mosso = d => { spostaConFigli(p, d); aggiornaScena(); };
+  const campoPos = (ax, etich) => campoNum(etich, () => p[ax], v => { const d = new V(); d[ax] = v - p[ax]; spostaConFigli(p, d); }, { cursore: false, passo: S.vista.passo, disabilitato: () => p.bloccato || (ax === 'z' && !!p.appeso) });
+  const ruota = asse => {
+    if (p.bloccato) return;
+    const c = g().centro;
+    const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.rx * DEG, p.ry * DEG, p.rz * DEG, 'XYZ'));
+    const Q = new THREE.Matrix4()[{ x: 'makeRotationX', y: 'makeRotationY', z: 'makeRotationZ' }[asse]](Math.PI / 2);
+    const e = new THREE.Euler().setFromRotationMatrix(Q.multiply(R), 'XYZ');
+    const a = x => { let d = Math.round(x * RAD * 100) / 100; if (d <= -180) d += 360; return d === 0 ? 0 : d; };
+    p.rx = a(e.x); p.ry = a(e.y); p.rz = a(e.z);
+    const g2 = g(); p.x = r3(c.x - g2.fullH.x); p.y = r3(c.y - g2.fullH.y); p.z = r3(c.z - g2.fullH.z);
+    aggiornaScena(); commit();
+  };
+  const campoRot = (k, etich) => campoNum(etich, () => p[k], v => {
+    const c = g().centro; p[k] = v; const g2 = g(); p.x = r3(c.x - g2.fullH.x); p.y = r3(c.y - g2.fullH.y); p.z = r3(c.z - g2.fullH.z);
+  }, { cursore: false, passo: 90, unita: '°', disabilitato: () => p.bloccato });
+  return el('div', {},
+    el('h3', {}, 'Pezzo selezionato'),
+    campoTesto('Etichetta', () => p.etichetta || '', v => { p.etichetta = v || null; }),
+    el('div', { class: 'tenue' }, L.nome, ' · ', el('span', { class: 'badge ' + (L.misure === 'stima' ? 'stima' : '') }, MISURE[L.misure]),
+      ' ', btn('In libreria', () => { scheda = 'libreria'; disegnaSx(); }, { class: 'piccolo', title: 'Apre la scheda Libreria su questo pezzo' })),
+    el('div', { class: 'info' }, vistaLink(L) || el('span', { class: 'tenue' }, L.negozio && L.negozio !== '—' ? `${L.negozio} (link d'acquisto da aggiungere in libreria)` : 'nessun link d\'acquisto')),
+    campoSel('Scocca', S.scocche.map(x => [x.id, x.nome]), () => p.scocca, v => { p.scocca = v; p.sopra = null; S.vista.attiva = v; figliDi(p).forEach(q => q.sopra = null); }, () => { if (S.vista.dentro) tieniDentro(p); aggiornaScena(); commit(); disegnaSx(); }),
+    bottoni(
+      el('button', { 'data-gizmo': 'translate', class: gizmo.mode === 'translate' ? 'attivo' : '', onclick: () => impostaModoGizmo('translate') }, 'Sposta (T)'),
+      el('button', { 'data-gizmo': 'rotate', class: gizmo.mode === 'rotate' ? 'attivo' : '', onclick: () => impostaModoGizmo('rotate') }, 'Ruota (R)')),
+    el('div', { class: 'tenue' }, 'Posizione: angolo dell\'ingombro verso retro e sinistra, in basso'),
+    campoPos('x', 'x'), campoPos('y', 'y'), campoPos('z', 'z (dal fondo esterno)'),
+    el('div', { class: 'tenue' }, 'Rotazione (gradi, attorno al centro del pezzo)'),
+    campoRot('rx', 'attorno a x'), campoRot('ry', 'attorno a y'), campoRot('rz', 'attorno a z'),
+    bottoni(btn('↻ 90° z', () => ruota('z')), btn('↻ 90° x', () => ruota('x')), btn('↻ 90° y', () => ruota('y'))),
+    campoSel('Appeso', [['', 'no'], ['sotto', 'sotto il coperchio'], ['sopra', 'sopra il coperchio']], () => p.appeso || '', v => { p.appeso = v || null; if (p.appeso) p.sopra = null; }, () => { aggiornaScena(); commit(); disegnaDx(); }),
+    p.appeso ? campoNum('Distanza dal coperchio', () => p.scost || 0, v => { p.scost = v; }, { cursore: false, passo: 0.5 }) : null,
+    el('div', { class: 'tenue' }, vivo(() => p.sopra && pezzo(p.sopra) ? `Impilato su «${nomePezzo(pezzo(p.sopra))}»` : p.appeso ? (p.appeso === 'sotto' ? 'Segue il coperchio (altezza ed esploso)' : 'Sopra il coperchio') : 'Appoggiato sul fondo o libero')),
+    bottoni(
+      btn('Appoggia giù', () => { if (p.bloccato) return; const z0 = p.z; appoggia(p); const d = new V(0, 0, p.z - z0); spostaSeguaci(p, d); aggiornaScena(); commit(); disegnaDx(); }, { title: 'Scende sul fondo o sul pezzo sotto (e ci si impila)' }),
+      btn('Contro la parete', () => { if (p.bloccato) return; const a = { x: p.x, y: p.y, z: p.z }; const r = controParete(p); spostaSeguaci(p, new V(p.x - a.x, p.y - a.y, p.z - a.z)); aggiornaScena(); commit(); messaggio(`Contro la parete «${r.faccia}»` + (r.foro ? `, allineato al foro «${r.foro.nome}»` : '') + '.'); }, { title: 'Alla parete più vicina; la boccola nel foro più vicino' }),
+      btn('Tieni dentro', () => { if (p.bloccato) return; tieniDentro(p); aggiornaScena(); commit(); })),
+    bottoni(
+      btn('Duplica', () => duplicaPezzo(p)),
+      btn(p.bloccato ? '🔓 Sblocca' : '🔒 Blocca', () => { p.bloccato = !p.bloccato; aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('sistemati'); }),
+      btn('Elimina', () => eliminaSelezione(), { class: 'pericolo' })),
+    p.appeso === 'sopra' ? null : [
+      el('h3', {}, 'Supporti stampati sotto'),
+      el('div', { class: 'tenue' }, 'Nascono dal fondo e arrivano a toccare il pezzo' + (p.appeso ? ' (che resta appeso al coperchio: così è tenuto da sotto).' : '; se il pezzo tocca il fondo viene alzato di 5 mm.') + ' Su un supporto puoi scegliere «coperchio»: pende dall\'alto e preme il pezzo.'),
+      bottoni(btn('+ Rialzo pieno', () => supportiSotto(p, 'rialzo'), { title: 'Un blocco grande quanto il pezzo' }),
+        btn('+ 4 colonnine', () => supportiSotto(p, 'colonnine'), { title: 'Agli angoli, a 3,5 mm dai bordi (poi spostale sui fori veri)' }),
+        btn('+ 2 squadrette', () => supportiSotto(p, 'squadrette'), { title: 'Ai lati sinistro e destro, col bordino che ferma la scheda' })),
+      vivo(() => { const n = S.pezzi.filter(q => q.regge === p.id); return n.length ? el('div', { class: 'tenue' }, `Lo reggono: ${n.map(nomePezzo).join(', ')}`) : el('span'); }),
+    ],
+    el('h3', {}, 'Controlli'),
+    el('div', { class: 'info' }, vivo(() => {
+      const q = g(); const I = interno(s); const pl = pila(p);
+      const r = (t, v) => el('div', {}, t + ': ', el('b', { class: v < -0.01 ? 'conflitto' : '' }, fmt(v) + ' mm'));
+      return el('div', {},
+        el('div', {}, `Ingombro corpo: ${fmt(q.cmax.x - q.cmin.x)} × ${fmt(q.cmax.y - q.cmin.y)} × ${fmt(q.cmax.z - q.cmin.z)}`),
+        el('div', { class: 'tenue' }, `da (${fmt(q.cmin.x)}; ${fmt(q.cmin.y)}; ${fmt(q.cmin.z)}) a (${fmt(q.cmax.x)}; ${fmt(q.cmax.y)}; ${fmt(q.cmax.z)})`),
+        p.appeso === 'sopra' ? el('div', {}, `Sopra il coperchio: da z ${fmt(q.cmin.z)} a ${fmt(q.cmax.z)}`) : r('Libero sotto il coperchio', I.max.z - q.cmax.z),
+        p.appeso === 'sopra' ? null : r('Sopra il fondo', q.cmin.z - I.min.z),
+        r('Dalla parete sinistra', q.cmin.x - I.min.x), r('Dalla parete destra', I.max.x - q.cmax.x),
+        r('Dal retro', q.cmin.y - I.min.y), r('Dal davanti', I.max.y - q.cmax.y),
+        pl.n > 1 ? el('div', {}, 'Pila di ', el('b', {}, String(pl.n)), ` pezzi da «${nomePezzo(pl.base)}»: alta `, el('b', {}, fmt(pl.altezza) + ' mm'), `, cima a z ${fmt(pl.cima)}`) : null,
+        mappaConflitti.has(p.id) ? el('div', { class: 'conflitto' }, '⚠ ' + mappaConflitti.get(p.id).join('; ')) : el('div', { class: 'ok' }, '✓ non tocca niente'));
+    })),
+    el('div', { class: 'spiega' }, 'Frecce: 0,1 mm (Maiusc: passo della griglia), PagSu / PagGiù: z. Gizmo: trascina le frecce; in «Ruota» scatti di 90°, Maiusc per ruotare libero.'));
+}
+function pannelloSupporto(p) {
+  const s = scocca(p.scocca), t = SUPPORTI[p.sup.tipo];
+  const g = () => geoPezzo(p);
+  // cambiando una misura: i pezzi impilati sopra salgono o scendono con la cima
+  const cambiaSup = (k, v) => {
+    const prima = g().cmax.z; p.sup[k] = Math.max(0.2, v); normalizza(s);
+    const d = g().cmax.z - prima; if (Math.abs(d) > 1e-6 && p.appeso === 'fondo') for (const q of figliDi(p)) if (q.id !== p.regge) spostaConFigli(q, new V(0, 0, d));
+  };
+  const campoPos = (ax, etich) => campoNum(etich, () => p[ax], v => { const d = new V(); d[ax] = v - p[ax]; spostaConFigli(p, d); }, { cursore: false, passo: S.vista.passo, disabilitato: () => p.bloccato });
+  const opzRegge = [['', '— (altezza libera)'], ...pezziDi(s).filter(q => !eSupporto(q) && q.appeso !== 'sopra').map(q => [q.id, nomePezzo(q)])];
+  const parametri = Object.keys(t.param).map(k => campoNum(PARAM_SUP[k] || k, () => p.sup[k], v => cambiaSup(k, v),
+    { cursore: false, passo: k === 'h' ? 0.5 : 0.1, disabilitato: () => p.bloccato || (k === 'h' && !!p.regge) }));
+  return el('div', {},
+    el('h3', {}, 'Supporto stampato'),
+    campoTesto('Etichetta', () => p.etichetta || '', v => { p.etichetta = v || null; }),
+    campoSel('Tipo', Object.entries(SUPPORTI).map(([k, x]) => [k, x.nome]), () => p.sup.tipo, v => { const h = p.sup.h; p.sup = Object.assign({ tipo: v }, clona(SUPPORTI[v].param), { h }); }, () => { aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('sistemati'); }),
+    el('div', { class: 'spiega' }, t.spiega),
+    campoSel('Attaccato a', [['fondo', 'fondo (sale dal pavimento)'], ['sotto', 'coperchio (pende dal sotto)']], () => p.appeso, v => { p.appeso = v; }, () => { aggiornaScena(); commit(); disegnaDx(); }),
+    campoSel('Si stampa', [['sostegni', 'a sé, nel livello Sostegni'], ['unito', 'unito alla scocca']], () => inSostegni(p) ? 'sostegni' : 'unito', v => { p.livello = v === 'sostegni' ? 'sostegni' : null; }, () => { aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('sistemati'); }),
+    campoSel('Regge il pezzo', opzRegge, () => p.regge || '', v => { p.regge = v || null; }, () => { aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('sistemati'); }),
+    el('div', { class: 'tenue' }, vivo(() => p.regge && pezzo(p.regge) ? `L'altezza arriva a toccare «${nomePezzo(pezzo(p.regge))}» e il supporto si sposta con lui.` : 'Altezza libera: un pezzo appoggiato sopra («Appoggia giù») sale e scende con la cima.')),
+    parametri,
+    bottoni(
+      el('button', { 'data-gizmo': 'translate', class: gizmo.mode === 'translate' ? 'attivo' : '', onclick: () => impostaModoGizmo('translate') }, 'Sposta (T)'),
+      el('button', { 'data-gizmo': 'rotate', class: gizmo.mode === 'rotate' ? 'attivo' : '', onclick: () => impostaModoGizmo('rotate') }, 'Ruota (R)'),
+      btn('↻ 90° z', () => { if (p.bloccato) return; const c = g().centro; p.rz = ((p.rz + 90 + 180) % 360) - 180; const g2 = g(); p.x = r3(c.x - g2.fullH.x); p.y = r3(c.y - g2.fullH.y); aggiornaScena(); commit(); })),
+    el('div', { class: 'tenue' }, 'Posizione: angolo dell\'ingombro verso retro e sinistra'),
+    campoPos('x', 'x'), campoPos('y', 'y'),
+    bottoni(
+      btn('Duplica', () => duplicaPezzo(p)),
+      btn(p.bloccato ? '🔓 Sblocca' : '🔒 Blocca', () => { p.bloccato = !p.bloccato; aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('sistemati'); }),
+      btn('Elimina', () => eliminaSelezione(), { class: 'pericolo' })),
+    el('h3', {}, 'Controlli'),
+    el('div', { class: 'info' }, vivo(() => {
+      const q = g();
+      return el('div', {},
+        el('div', {}, `Ingombro: ${fmt(q.cmax.x - q.cmin.x)} × ${fmt(q.cmax.y - q.cmin.y)} × ${fmt(q.cmax.z - q.cmin.z)}`),
+        el('div', { class: 'tenue' }, `da z ${fmt(q.cmin.z)} a z ${fmt(q.cmax.z)}; ` + (dove(p) === 'sostegni' ? 'nello STL va nel file «sostegni» (si stampa a parte)' : `nello STL va unito al ${dove(p)}`)),
+        mappaConflitti.has(p.id) ? el('div', { class: 'conflitto' }, '⚠ ' + mappaConflitti.get(p.id).join('; ')) : el('div', { class: 'ok' }, '✓ non tocca niente'));
+    })));
+}
+function pannelloForo(s, f) {
+  const opz = [['', '—'], ...pezziDi(s).map(p => [p.id, nomePezzo(p)])];
+  const circ = () => f.forma === 'cerchio';
+  const n = (et, k, o = {}) => campoNum(et, () => f[k], v => { f[k] = v; }, Object.assign({ cursore: false, passo: S.vista.passo }, o));
+  return el('div', {},
+    el('h3', {}, 'Foro selezionato'),
+    campoTesto('Nome', () => f.nome, v => { f.nome = v; }, () => disegnaSxSe('fori')),
+    el('div', { class: 'tenue' }, 'Scocca: ' + s.nome),
+    campoSel('Faccia', FACCE.map(x => [x, x]), () => f.faccia, v => { f.faccia = v; }, () => { aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('fori'); }),
+    el('div', { class: 'spiega' }, SPIEGA_FACCIA[f.faccia]),
+    campoSel('Forma', [['cerchio', 'cerchio'], ['rettangolo', 'rettangolo']], () => f.forma, v => { f.forma = v; }, () => { aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('fori'); }),
+    circ() ? n('Diametro', 'd', { passo: 0.5 }) : [n('Larghezza (u)', 'larg', { passo: 0.5 }), n('Altezza (v)', 'alt', { passo: 0.5 }), n('Raggio angoli', 'raggio', { passo: 0.1 })],
+    n('Centro u', 'u', { disabilitato: () => !!f.segue }), n('Centro v', 'v', { disabilitato: () => !!f.segue }),
+    el('div', { class: 'riga senza' }, el('label', {}, 'Provvisorio'), el('label', {}, el('input', { type: 'checkbox', checked: f.provvisorio, onchange: e => { f.provvisorio = e.target.checked; aggiornaScena(); commit(); disegnaSxSe('fori'); } }), ' da rifare dopo le misure')),
+    campoSel('Segue il pezzo', opz, () => f.segue || '', v => { f.segue = v || null; }, () => { aggiornaScena(); commit(); disegnaDx(); disegnaSxSe('fori'); }),
+    f.segue ? el('div', { class: 'tenue' }, 'Il centro segue l\'albero (coperchio, fondo) o la boccola (pareti) del pezzo.') : null,
+    bottoni(btn('Elimina il foro', () => eliminaSelezione(), { class: 'pericolo' })),
+    el('div', { class: 'spiega' }, 'Trascina il foro sulla faccia (passo della griglia), oppure frecce: 0,1 mm, Maiusc + frecce: passo della griglia. Sulle pareti su / giù cambia l\'altezza.'));
+}
+function disegnaSxSe(k) { if (scheda === k) disegnaSx(); }
+
+/* ======================= AZIONI ======================= */
+function seleziona(n) {
+  sel = n;
+  if (n?.tipo === 'pezzo') { const p = pezzo(n.id); if (p) S.vista.attiva = p.scocca; }
+  if (n?.tipo === 'foro') S.vista.attiva = n.scocca;
+  aggiornaScena();
+  if (scheda === 'sistemati' || scheda === 'fori') disegnaSx(); else { disegnaDx(); if (scheda === 'libreria') evidenziaLibreria(); }
+}
+function eliminaPezzo(p, aggiorna = true) {
+  S.pezzi = S.pezzi.filter(q => q !== p);
+  for (const s of S.scocche) for (const f of s.fori) if (f.segue === p.id) f.segue = null;
+  for (const q of S.pezzi) { if (q.sopra === p.id) q.sopra = null; if (q.regge === p.id) q.regge = null; }
+  if (aggiorna) { if (sel?.id === p.id) sel = null; aggiornaScena(); commit(); disegnaSx(); }
+}
+function eliminaSelezione() {
+  if (!sel) return;
+  if (sel.tipo === 'pezzo') { const p = pezzo(sel.id); if (!p) return; if (p.bloccato) { messaggio('Il pezzo è bloccato: sbloccalo prima.'); return; } eliminaPezzo(p); messaggio(`Eliminato «${nomePezzo(p)}».`); }
+  else { const s = scocca(sel.scocca); const f = foro(s, sel.id); s.fori = s.fori.filter(x => x !== f); sel = null; aggiornaScena(); commit(); disegnaSx(); messaggio(`Eliminato il foro «${f.nome}».`); }
+}
+function duplicaPezzo(p) {
+  const n = clona(p); n.id = uid(); n.sopra = null; n.bloccato = false; n.etichetta = p.etichetta ? p.etichetta + ' (copia)' : null;
+  S.pezzi.push(n);
+  sposta(n, new V(S.vista.passo * 5, S.vista.passo * 5, 0));
+  if (S.vista.dentro) tieniDentro(n);
+  sel = { tipo: 'pezzo', id: n.id }; aggiornaScena(); commit(); disegnaSx();
+}
+let tMsg = null;
+function messaggio(t) {
+  const m = document.getElementById('messaggio'); m.textContent = t;
+  clearTimeout(tMsg); tMsg = setTimeout(() => { m.textContent = ''; }, 6000);
+}
+
+/* ----- pannelli laterali: largo / stretto / nascosto (preferenza di questo computer, non del progetto) ----- */
+const pannelli = (() => {
+  const LARG = { sx: [430, 300, 0], dx: [300, 230, 0] };
+  let st = { sx: 0, dx: 0, prima: null };
+  try { Object.assign(st, JSON.parse(localStorage.getItem('banco_maiolica_pannelli') || '{}')); } catch (e) { }
+  const app = document.getElementById('app');
+  const applica = () => {
+    for (const k of ['sx', 'dx']) {
+      const w = LARG[k][st[k]] ?? LARG[k][0];
+      app.style.setProperty('--' + k, w + 'px');
+      document.getElementById(k).classList.toggle('chiuso', w === 0);
+    }
+    document.getElementById('manSx').textContent = st.sx === 2 ? '›' : '‹';
+    document.getElementById('manDx').textContent = st.dx === 2 ? '‹' : '›';
+    document.getElementById('bPSx').classList.toggle('attivo', st.sx === 2);
+    document.getElementById('bPDx').classList.toggle('attivo', st.dx === 2);
+    document.getElementById('bPieno').classList.toggle('attivo', st.sx === 2 && st.dx === 2);
+    try { localStorage.setItem('banco_maiolica_pannelli', JSON.stringify(st)); } catch (e) { }
+  };
+  const giro = k => { st[k] = (st[k] + 1) % 3; st.prima = null; applica(); };
+  const pieno = () => {
+    if (st.sx === 2 && st.dx === 2) { const p = st.prima || { sx: 0, dx: 0 }; st.sx = p.sx === 2 ? 0 : p.sx; st.dx = p.dx === 2 ? 0 : p.dx; st.prima = null; }
+    else { st.prima = { sx: st.sx, dx: st.dx }; st.sx = 2; st.dx = 2; }
+    applica();
+  };
+  document.getElementById('bPSx').onclick = document.getElementById('manSx').onclick = () => giro('sx');
+  document.getElementById('bPDx').onclick = document.getElementById('manDx').onclick = () => giro('dx');
+  document.getElementById('bPieno').onclick = pieno;
+  applica();
+  return { giro, pieno, stato: () => clona(st) };
+})();
+
+/* ----- moduli visibili: si nasconde una scocca per lavorare sull'altra ----- */
+function nascosta(s) { return (S.vista.nascoste || []).includes(s.id); }
+function mostraModulo(s, si) {
+  const n = new Set(S.vista.nascoste || []);
+  if (si) n.delete(s.id); else n.add(s.id);
+  if (n.size >= S.scocche.length) { messaggio('Almeno un modulo resta visibile.'); disegnaModuli(); return; }
+  S.vista.nascoste = [...n];
+  if (nascosta(attiva())) S.vista.attiva = S.scocche.find(x => !nascosta(x)).id;
+  if (sel && ((sel.tipo === 'pezzo' && pezzo(sel.id) && nascosta(scocca(pezzo(sel.id).scocca))) || (sel.tipo === 'foro' && nascosta(scocca(sel.scocca))))) sel = null;
+  aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+  inquadra(DIREZIONI.prospettiva);
+}
+function soloModulo(s) {
+  S.vista.nascoste = S.scocche.filter(x => x !== s).map(x => x.id);
+  S.vista.attiva = s.id;
+  if (sel && ((sel.tipo === 'pezzo' && pezzo(sel.id)?.scocca !== s.id) || (sel.tipo === 'foro' && sel.scocca !== s.id))) sel = null;
+  aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+  inquadra(DIREZIONI.prospettiva);
+}
+function disegnaModuli() {
+  const c = document.getElementById('moduli');
+  c.replaceChildren(...[el('span', { class: 't' }, 'Moduli'),
+    ...S.scocche.map(s => el('label', { title: 'Mostra o nasconde «' + s.nome + '»' },
+      el('input', { type: 'checkbox', checked: !nascosta(s), onchange: e => mostraModulo(s, e.target.checked) }), ' ' + s.nome.replace(/^modulo\s+/i, ''))),
+    el('label', { title: 'Mostra o nasconde il livello Sostegni (pezzi stampati a parte)', style: 'margin-left:8px' },
+      el('input', { type: 'checkbox', checked: S.vista.sostegni !== false, onchange: e => { S.vista.sostegni = e.target.checked; if (!e.target.checked && sel?.tipo === 'pezzo' && pezzo(sel.id) && inSostegni(pezzo(sel.id))) seleziona(null); applicaVista(); salvaLocale(); } }), ' Sostegni'),
+    (S.vista.nascoste || []).length ? null : btn('Solo l\'attivo', () => soloModulo(attiva()), { class: 'piccolo', title: 'Nasconde gli altri moduli' }),
+    (S.vista.nascoste || []).length ? btn('Tutti', () => { S.vista.nascoste = []; aggiornaScena(); commit(); inquadra(DIREZIONI.prospettiva); }, { class: 'piccolo' }) : null].filter(Boolean));
+}
+
+/* ======================= BARRA ======================= */
+document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click', () => inquadra(DIREZIONI[b.dataset.vista], b.dataset.vista !== 'prospettiva')));
+document.getElementById('bCentra').onclick = centra;
+document.getElementById('bQuota').onclick = () => modoQuota(!quota.attiva);
+document.getElementById('bAnnulla').onclick = annulla;
+document.getElementById('bRipeti').onclick = ripeti;
+function aggiornaPassi() { document.querySelectorAll('[data-passo]').forEach(b => b.classList.toggle('attivo', parseFloat(b.dataset.passo) === S.vista.passo)); document.getElementById('cDentro').checked = S.vista.dentro; }
+document.querySelectorAll('[data-passo]').forEach(b => b.addEventListener('click', () => { S.vista.passo = parseFloat(b.dataset.passo); aggiornaPassi(); salvaLocale(); }));
+document.getElementById('cDentro').onchange = e => { S.vista.dentro = e.target.checked; salvaLocale(); };
+/* ----- file del progetto collegato (Chrome / Edge): ogni modifica si salva anche lì ----- */
+// Con un file in una cartella sincronizzata (OneDrive) il progetto passa da un computer all'altro.
+// Dove il browser non lo permette (Firefox) «Salva» scarica una copia del JSON.
+const fsOk = 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
+const fileProg = { handle: null, ok: false, ultimo: null, errore: null };
+const tipiJson = [{ description: 'Progetto Banco Maiolica', accept: { 'application/json': ['.json'] } }];
+function idb(op, val) {
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('banco_maiolica', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('k');
+      r.onerror = () => res(null);
+      r.onsuccess = () => {
+        try {
+          const tx = r.result.transaction('k', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('k');
+          const q = op === 'get' ? st.get('file') : op === 'del' ? st.delete('file') : st.put(val, 'file');
+          q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null);
+        } catch (e) { res(null); }
+      };
+    } catch (e) { res(null); }
+  });
+}
+async function permesso(h, chiedi) {
+  try {
+    const o = { mode: 'readwrite' };
+    if (await h.queryPermission(o) === 'granted') return true;
+    return chiedi ? (await h.requestPermission(o)) === 'granted' : false;
+  } catch (e) { return false; }
+}
+async function scriviFile() {
+  if (!fileProg.handle || !fileProg.ok) return;
+  try {
+    const w = await fileProg.handle.createWritable();
+    await w.write(JSON.stringify(S, null, 1)); await w.close();
+    fileProg.ultimo = new Date(); fileProg.errore = null;
+  } catch (e) { fileProg.errore = e.message; }
+  mostraFile();
+}
+let tFile = null;
+function salvaFilePresto() { if (fileProg.handle && fileProg.ok) { clearTimeout(tFile); tFile = setTimeout(scriviFile, 800); } }
+async function collega(h) {
+  fileProg.handle = h; fileProg.ok = await permesso(h, true);
+  await idb('put', h); mostraFile();
+}
+async function salvaCome() {
+  try {
+    const h = await showSaveFilePicker({ suggestedName: `banco_maiolica.json`, types: tipiJson });
+    await collega(h); await scriviFile();
+    if (fileProg.ok) messaggio(`Progetto salvato in «${h.name}»: d'ora in poi ogni modifica si salva lì.`);
+  } catch (e) { if (e.name !== 'AbortError') messaggio('Non riesco a salvare: ' + e.message); }
+}
+async function salva() {
+  commit();
+  if (!fsOk) { scarica(`banco_maiolica_${oggi()}.json`, JSON.stringify(S, null, 1), 'application/json'); messaggio('Progetto scaricato (questo browser non può scrivere direttamente nel file: aprilo con «Apri JSON» sull\'altro computer).'); return; }
+  if (!fileProg.handle) return salvaCome();
+  if (!fileProg.ok) fileProg.ok = await permesso(fileProg.handle, true);
+  await scriviFile();
+  if (fileProg.ok && !fileProg.errore) messaggio(`Salvato in «${fileProg.handle.name}».`);
+}
+async function apri() {
+  if (!fsOk) { document.getElementById('fApri').click(); return; }
+  try {
+    const [h] = await showOpenFilePicker({ types: tipiJson });
+    const testo = await (await h.getFile()).text();
+    caricaProgetto(JSON.parse(testo));
+    await collega(h);
+    messaggio(`Aperto «${h.name}»` + (fileProg.ok ? ': ogni modifica si salva lì.' : ' (in sola lettura: «Salva» chiede il permesso).'));
+  } catch (e) { if (e.name !== 'AbortError') messaggio('Non riesco ad aprire il file: ' + e.message); }
+}
+function mostraFile() {
+  const b = document.getElementById('statoFile');
+  if (!fsOk) { b.textContent = ''; return; }
+  const h = fileProg.handle;
+  if (!h) { b.innerHTML = '<span class="tenue">nessun file collegato</span>'; return; }
+  if (!fileProg.ok) { b.replaceChildren(el('button', { class: 'piccolo', title: 'Il browser chiede di nuovo il permesso di scrivere nel file', onclick: async () => { fileProg.ok = await permesso(h, true); if (fileProg.ok) { await riprendiDaFile(); } mostraFile(); } }, `Ricollega «${h.name}»`)); return; }
+  const ora = fileProg.ultimo ? fileProg.ultimo.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+  b.innerHTML = '';
+  b.append(el('span', { class: fileProg.errore ? 'conflitto' : 'tenue', title: fileProg.errore || 'Ogni modifica si salva in questo file' }, fileProg.errore ? `«${h.name}»: errore` : `📄 ${h.name} · salvato ${ora}`));
+}
+// riaprendo la pagina: se il file collegato è più nuovo del salvataggio del browser, si riprende dal file
+async function riprendiDaFile() {
+  try {
+    const testo = await (await fileProg.handle.getFile()).text();
+    if (testo && testo !== JSON.stringify(S, null, 1)) {
+      const o = JSON.parse(testo);
+      if (confirm(`Il file «${fileProg.handle.name}» è diverso dal progetto aperto (forse è stato cambiato su un altro computer). Lo carico?\n(OK = carica il file; Annulla = tieni questo e lo scrive nel file)`)) { caricaProgetto(o); messaggio(`Ripreso da «${fileProg.handle.name}».`); }
+      else await scriviFile();
+    }
+  } catch (e) { messaggio('Non riesco a leggere il file collegato: ' + e.message); }
+}
+document.getElementById('bSalva').onclick = salva;
+document.getElementById('bSalvaCome').onclick = () => fsOk ? salvaCome() : salva();
+document.getElementById('bApri').onclick = apri;
+window.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) { e.preventDefault(); salva(); } });
+document.getElementById('fApri').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try { caricaProgetto(JSON.parse(r.result)); messaggio(`Aperto «${file.name}».`); }
+    catch (err) { messaggio('Non riesco ad aprire il file: ' + err.message); }
+    e.target.value = '';
+  };
+  r.readAsText(file);
+};
+function caricaProgetto(o) {
+  S = sistemaStato(o); sel = null;
+  for (const k of Object.keys(cache)) delete cache[k];
+  storia.lista = []; storia.i = -1;
+  aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
+}
+document.getElementById('bCsv').onclick = esportaCsvFori;
+document.getElementById('bPng').onclick = esportaPng;
+document.getElementById('bLista').onclick = esportaLista;
+document.getElementById('bStl').onclick = esportaStl;
+document.getElementById('bReset').onclick = () => {
+  if (!confirm('Tornare ai preset scritti nel file (scocche, fori, disposizione, libreria)? Il progetto attuale si perde, salvalo prima in JSON se ti serve. (Ctrl+Z lo riporta indietro)')) return;
+  const j = JSON.stringify(S);
+  statoIniziale(); sel = null; for (const k of Object.keys(cache)) delete cache[k];
+  if (storia.lista[storia.i] !== j) commit();
+  aggiornaScena(); commit(); disegnaSx(); aggiornaPassi(); inquadra(DIREZIONI.prospettiva);
+};
+document.querySelectorAll('#schede button').forEach(b => b.addEventListener('click', () => { scheda = b.dataset.scheda; disegnaSx(); }));
+
+/* ======================= AVVIO ======================= */
+let caricato = null;
+try { const j = localStorage.getItem(CHIAVE); if (j) caricato = sistemaStato(JSON.parse(j)); } catch (e) { caricato = null; }
+if (caricato) S = caricato; else statoIniziale();
+ridimensiona();
+aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
+inquadra(DIREZIONI.prospettiva);
+if (!CSG) messaggio('Libreria CSG non caricata (serve internet): i fori sono solo disegnati, non tagliati.');
+else if (caricato) messaggio('Riaperto il progetto salvato nel browser.');
+
+// file collegato l'ultima volta (resta ricordato in questo browser)
+mostraFile();
+if (fsOk) idb('get').then(async h => {
+  if (!h) return;
+  fileProg.handle = h; fileProg.ok = await permesso(h, false);
+  if (fileProg.ok) await riprendiDaFile();
+  mostraFile();
+});
+
+(function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
+
+// per le prove dalla console
+window.banco = { aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI };
+</script>
+</body>
+</html>

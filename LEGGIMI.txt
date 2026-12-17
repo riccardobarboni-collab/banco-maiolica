@@ -1,0 +1,100 @@
+BANCO MAIOLICA
+==============
+
+Due file, stesso programma:
+
+  banco_maiolica.html          piccolo (150 kB), serve internet (scarica Three.js
+                               da cdn.jsdelivr.net)
+  banco_maiolica_offline.html  grande (3,6 MB), funziona anche senza internet
+
+Si aprono con un doppio clic. Meglio Chrome o Edge: solo lì il programma
+scrive direttamente nel file del progetto.
+
+
+LAVORARE SU PIÙ COMPUTER
+------------------------
+1. Copia banco_maiolica_offline.html sull'altro computer (questa cartella è
+   già in OneDrive: se l'altro computer ha lo stesso OneDrive, è già lì).
+2. Sul primo computer premi «Salva» (o Ctrl+S) e scegli un file JSON in una
+   cartella di OneDrive, ad esempio Documenti/maiolica/banco_maiolica.json.
+   Da quel momento ogni modifica si salva da sola in quel file (in alto si
+   legge «📄 banco_maiolica.json · salvato alle …»).
+3. Sull'altro computer premi «Apri» e scegli lo stesso file: da lì in poi
+   anche quel computer salva in quel file.
+4. Riaprendo la pagina, il programma si ricorda il file: se il browser lo
+   chiede, premi «Ricollega …». Se il file è stato cambiato sull'altro
+   computer, chiede se caricarlo.
+
+Attenzione: non tenere il banco aperto sui due computer insieme, vince
+l'ultimo che salva.
+
+Con Firefox (o se il browser non lo permette) «Salva» scarica una copia del
+JSON: portala sull'altro computer e aprila con «Apri».
+
+Senza file salvato il progetto resta solo nel browser di quel computer.
+
+
+LIBRERIA
+--------
+Selezionando un pezzo, la sua carta in «Libreria» si colora d'arancio e
+viene in vista (anche per i supporti). A destra «In libreria» apre la scheda.
+Ogni pezzo ha il campo «Link d'acquisto» (in «Modifica»): uno o più
+indirizzi https://…, separati da spazi o a capo. Compaiono come 🛒 sulla
+carta e nel pannello di destra, si aprono in una scheda nuova e finiscono
+nella «Lista pezzi».
+
+
+SUPPORTI DA STAMPARE
+--------------------
+LIVELLO «SOSTEGNI»: i supporti nuovi sono un pezzo a sé (arancioni), che si
+stampa a parte e poggia sul fondo (o si avvita al coperchio). Nello STL
+finiscono nel file sostegni_<modulo>.stl. La casella «Sostegni» nella barra
+li mostra o li nasconde. Nel supporto, «Si stampa: unito alla scocca» li
+rimette nel fondo o nel guscio (diventano grigi).
+
+Sostegni di base (già nei preset; in un progetto vecchio: scheda «Scocca»,
+«+ Sostegni di base», che non tocca quelli che ci sono già):
+  modulo comandi  un rialzo sotto ogni presa del retro; una staffa che pende
+                  dal coperchio sotto ciascun pulsante Aux (sotto ci sono
+                  HiFiBerry e CM4, una colonna dal fondo non ci passa)
+  modulo tasti    il Ripiano tasti: piano di 2 mm su 8 gambe sotto i 24
+                  pulsanti (4 gambe per lato: quella di mezzo cadrebbe sul Pico)
+Il Ripiano (anche dalla libreria) regge tanti pezzi: l'altezza segue il più
+basso, ma non si sposta se ne sposti uno. Se i pulsanti andranno saldati su
+una millefori, abbassalo dello spessore della scheda (1,6 mm).
+
+Scheda «Libreria», in cima: Colonnina (con foro per la vite), Rialzo,
+Costola, Squadretta (appoggio a L col bordino), Guida a U (fessura per il
+bordo di una scheda). Sono arancioni e fanno parte della scatola: nello STL
+vanno col fondo (se nascono dal pavimento) o col guscio (se pendono dal
+coperchio).
+
+Il modo più comodo: seleziona un pezzo e, a destra, «Supporti sotto»:
+  + Rialzo pieno   un blocco grande quanto il pezzo (prese, moduli)
+  + 4 colonnine    agli angoli, a 3,5 mm dai bordi (le schede Raspberry);
+                   poi spostale sui fori veri della scheda
+  + 2 squadrette   ai lati, col bordino che ferma la scheda
+Se il pezzo tocca il fondo viene alzato di 5 mm. I supporti «reggono» il
+pezzo: la loro altezza arriva a toccarlo e si spostano con lui. Si può
+anche trascinare un supporto dalla libreria sotto un pezzo.
+Nel supporto selezionato: tipo, misure, «Attaccato a» fondo o coperchio
+(dal coperchio preme il pezzo dall'alto), «Regge il pezzo» (— = altezza
+libera). I supporti girano solo attorno a z: devono restare stampabili.
+Gli urti si controllano forma per forma: una scheda nella fessura della
+guida non risulta «toccata».
+
+
+SCHERMO PIENO E MODULI
+----------------------
+«◧ Sx» e «Dx ◨» (o le linguette ai lati della vista): pannello largo,
+stretto, nascosto. «⛶ Pieno» o il tasto F: via tutti e due e ritorno.
+«Moduli»: le caselle mostrano o nascondono il modulo comandi e il modulo
+tasti; «Solo l'attivo» nasconde gli altri, «Tutti» li rimette.
+
+
+PER CHI MODIFICA IL PROGRAMMA
+-----------------------------
+Si modifica banco_maiolica.html (dati in cima al file); poi si rifà la
+versione senza internet con:
+
+  python maiolica/fai_offline.py
