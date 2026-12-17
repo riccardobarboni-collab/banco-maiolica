@@ -7,6 +7,10 @@ Due file, stesso programma:
                                da cdn.jsdelivr.net)
   banco_maiolica_offline.html  grande (3,6 MB), funziona anche senza internet
 
+Online (da condividere): https://riccardobarboni-collab.github.io/banco-maiolica/
+(repository pubblico github.com/riccardobarboni-collab/banco-maiolica: c'è solo
+il programma, i progetti restano nel browser o nel JSON di chi lo usa).
+
 Si aprono con un doppio clic. Meglio Chrome o Edge: solo lì il programma
 scrive direttamente nel file del progetto.
 
@@ -98,3 +102,7 @@ Si modifica banco_maiolica.html (dati in cima al file); poi si rifà la
 versione senza internet con:
 
   python maiolica/fai_offline.py
+
+Per aggiornare la versione online (dopo un commit):
+
+  python maiolica/pubblica.py "cosa è cambiato"
