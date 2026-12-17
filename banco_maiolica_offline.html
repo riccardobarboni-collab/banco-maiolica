@@ -196,6 +196,13 @@ window.DATI_MAIOLICA = (function () {
       // i pulsanti Aux stanno sopra HiFiBerry e CM4: una staffa pende dal coperchio e li regge da sotto
       { tipo: 'ripiano', sotto: 'Aux 1', nome: 'Staffa Aux 1', attacco: 'coperchio', margine: 5, param: { gamba: 4, gambe: 2 } },
       { tipo: 'ripiano', sotto: 'Aux 2', nome: 'Staffa Aux 2', attacco: 'coperchio', margine: 5, param: { gamba: 4, gambe: 2 } },
+      // schermi, encoder e potenziometri appesi al coperchio: staffe come per gli Aux, così nessun pezzo resta «volante»
+      // (proposte: sui pezzi veri le gambe vanno messe dove non ci sono piedini e cavi).
+      // Le gambe stanno ai lati (margine [x, y]: 3 mm in x, 0 in y), così schermi ed encoder vicini non si toccano.
+      // Sotto gli OLED ci sono i jack (1,5 mm di aria): la staffa prende solo la fascia davanti, 7 mm.
+      ...['OLED 1', 'OLED 2'].map(n => ({ tipo: 'ripiano', sotto: n, nome: 'Staffa ' + n, attacco: 'coperchio', margine: [3, 0], fascia: 7, param: { gamba: 3, gambe: 2 } })),
+      ...['Encoder 1', 'Encoder 2'].map(n => ({ tipo: 'ripiano', sotto: n, nome: 'Staffa ' + n, attacco: 'coperchio', margine: [3, 0], param: { gamba: 3, gambe: 2 } })),
+      ...['Pot 1', 'Pot 2', 'Pot 3', 'Pot 4'].map(n => ({ tipo: 'ripiano', sotto: n, nome: 'Staffa ' + n, attacco: 'coperchio', margine: 3, param: { gamba: 3, gambe: 2 } })),
     ],
     tasti: [
       // un ripiano unico sotto i 24 pulsanti: piano di 2 mm su gambe, alto fino al fondo dei pulsanti
@@ -441,6 +448,15 @@ const appesoCoperchio = p => p.appeso === 'sotto' || p.appeso === 'sopra';
 /* ======================= STATO ======================= */
 let S = null;            // il progetto (si salva in JSON)
 let sel = null;          // { tipo:'pezzo', id } | { tipo:'foro', id, scocca }
+// selezione multipla: sel è il primo scelto, selAltri gli altri (Maiusc o Ctrl + clic);
+// pezzi, supporti e fori insieme si spostano tutti dello stesso tratto
+let selAltri = [];
+const selezionati = () => sel ? [sel, ...selAltri] : [];
+const stessaSel = (a, b) => a && b && a.tipo === b.tipo && a.id === b.id && (a.tipo !== 'foro' || a.scocca === b.scocca);
+const eSelezionato = (tipo, id, sc) => selezionati().some(n => n.tipo === tipo && n.id === id && (tipo !== 'foro' || !sc || n.scocca === sc));
+const multipla = () => selAltri.length > 0;
+function selVuota() { sel = null; selAltri = []; }
+function selUno(n) { sel = n; selAltri = []; }
 let scheda = 'scocca';
 const storia = { lista: [], i: -1 };
 
@@ -526,9 +542,13 @@ function sostegniBase(s, idPreset) {
     const nomi = [].concat(v.sotto);
     const qs = nomi.map(nm => pezziDi(s).find(x => x.etichetta === nm)).filter(Boolean);
     if (!qs.length) continue;
-    const gs = qs.map(geoPezzo), m = v.margine || 0;
-    const mn = new V(Math.min(...gs.map(g => g.cmin.x)) - m, Math.min(...gs.map(g => g.cmin.y)) - m, 0);
-    const mx = new V(Math.max(...gs.map(g => g.cmax.x)) + m, Math.max(...gs.map(g => g.cmax.y)) + m, 0);
+    const gs = qs.map(geoPezzo), [mX, m] = [].concat(v.margine || 0, v.margine || 0); // margine: un numero o [x, y]
+    const mn = new V(Math.min(...gs.map(g => g.cmin.x)) - mX, Math.min(...gs.map(g => g.cmin.y)) - m, 0);
+    const mx = new V(Math.max(...gs.map(g => g.cmax.x)) + mX, Math.max(...gs.map(g => g.cmax.y)) + m, 0);
+    // fascia: solo la striscia davanti (profonda «fascia» mm), dove dietro c'è altro
+    if (v.fascia) mn.y = Math.max(mn.y, mx.y - v.fascia - m);
+    // il margine non deve far uscire il sostegno dalle pareti
+    const I = interno(s); mn.x = Math.max(mn.x, I.min.x); mn.y = Math.max(mn.y, I.min.y); mx.x = Math.min(mx.x, I.max.x); mx.y = Math.min(mx.y, I.max.y);
     const r = nuovoSupporto(v.tipo, s, v.attacco || 'fondo');
     r.etichetta = v.nome;
     Object.assign(r.sup, v.param || {});
@@ -1140,7 +1160,7 @@ function disegnaMarcatori(s, v) {
   for (const g of [v.mG, v.mF]) [...g.children].forEach(smonta);
   for (const f of s.fori) {
     const F = basisFaccia(s, f.faccia);
-    const selez = sel && sel.tipo === 'foro' && sel.id === f.id;
+    const selez = eSelezionato('foro', f.id, s.id);
     const col = selez ? 0xff7a00 : f.provvisorio ? 0xf5c400 : 0x1e88e5;
     const sh = formaForo(f);
     const m = matFaccia(F, f.u, f.v, 0.08);
@@ -1214,6 +1234,7 @@ function posizionaOggetto(o, p, g = geoPezzo(p)) {
 }
 
 function aggiornaScena() {
+  pulisciSel();
   for (const s of S.scocche) normalizza(s);
   for (const id of Object.keys(viste)) { smonta(viste[id].gr); delete viste[id]; }
   for (const s of S.scocche) viste[s.id] = costruisciScocca(s);
@@ -1225,7 +1246,7 @@ function aggiornaScena() {
 }
 function coloraPezzi() {
   for (const v of Object.values(viste)) for (const [id, o] of v.oggetti) {
-    const brutto = mappaConflitti.has(id), sl = sel && sel.tipo === 'pezzo' && sel.id === id;
+    const brutto = mappaConflitti.has(id), sl = eSelezionato('pezzo', id);
     o.userData.mats.forEach(m => m.emissive.setHex(brutto ? 0x8a0000 : sl ? 0x163a6a : 0x000000));
     o.userData.linee.forEach(m => m.color.setHex(sl ? 0xff7a00 : brutto ? 0xe00000 : 0x222222));
   }
@@ -1257,11 +1278,24 @@ gizmo.setRotationSnap(Math.PI / 2);
 scene.add(gizmo.getHelper());
 let inizioGizmo = null;
 gizmo.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; });
+// con più oggetti selezionati il gizmo sta su un perno al centro della selezione (solo spostamento)
+const perno = new THREE.Object3D(); scene.add(perno);
 gizmo.addEventListener('mouseDown', () => {
+  if (gizmo.object === perno) { inizioGizmo = { multi: true, base: istantanea(), pos: perno.position.clone(), d: null }; return; }
   const p = pezzo(gizmo.object?.userData.pezzo); if (!p) return;
   inizioGizmo = { p: clona(p), pos: gizmo.object.position.clone() };
 });
 gizmo.addEventListener('objectChange', () => {
+  if (inizioGizmo?.multi) {
+    const passo = S.vista.passo, d = perno.position.clone().sub(inizioGizmo.pos);
+    d.x = Math.round(d.x / passo) * passo; d.y = Math.round(d.y / passo) * passo; d.z = Math.round(d.z / passo) * passo;
+    perno.position.copy(inizioGizmo.pos).add(d);
+    if (inizioGizmo.d && inizioGizmo.d.equals(d)) return;
+    inizioGizmo.d = d.clone();
+    spostaSelezione(new V(d.x, -d.y, d.z), inizioGizmo.base);
+    aggiornaVivo();
+    return;
+  }
   const o = gizmo.object; const p = pezzo(o?.userData.pezzo); if (!p || !inizioGizmo) return;
   const passo = S.vista.passo;
   if (gizmo.mode === 'translate') {
@@ -1284,6 +1318,12 @@ gizmo.addEventListener('objectChange', () => {
   calcolaConflitti(); coloraPezzi(); aggiornaInfo();
 });
 gizmo.addEventListener('mouseUp', () => {
+  if (inizioGizmo?.multi) {
+    const mosso = !!inizioGizmo.d && inizioGizmo.d.lengthSq() > 0; inizioGizmo = null;
+    if (mosso && S.vista.dentro) for (const x of selezionati()) { const p = x.tipo === 'pezzo' && pezzo(x.id); if (p && !p.bloccato && !eSupporto(p)) tieniDentro(p); }
+    aggiornaScena(); if (mosso) commit(); disegnaDx();
+    return;
+  }
   const p = pezzo(gizmo.object?.userData.pezzo); if (!p || !inizioGizmo) return;
   const d = new V(p.x - inizioGizmo.p.x, p.y - inizioGizmo.p.y, p.z - inizioGizmo.p.z);
   spostaSeguaci(p, d);
@@ -1294,6 +1334,13 @@ gizmo.addEventListener('mouseUp', () => {
 function riattaccaGizmo() {
   if (gizmo.dragging) return;
   gizmo.detach();
+  if (multipla()) {
+    const c = centroSelezione(); if (!c) return;
+    if (gizmo.mode !== 'translate') gizmo.setMode('translate');
+    perno.position.copy(c); perno.rotation.set(0, 0, 0); perno.updateMatrixWorld();
+    gizmo.attach(perno); gizmo.showX = gizmo.showY = gizmo.showZ = true;
+    return;
+  }
   if (!sel || sel.tipo !== 'pezzo') return;
   const p = pezzo(sel.id); if (!p || p.bloccato) return;
   const o = viste[p.scocca]?.oggetti.get(p.id); if (!o) return;
@@ -1374,8 +1421,12 @@ canvas.addEventListener('pointerdown', e => {
   const h = colpisci(e, oggettiPicking())[0];
   if (h && h.object.userData.tipo === 'foro') {
     const s = scocca(h.object.userData.scocca), f = foro(s, h.object.userData.foro);
-    seleziona({ tipo: 'foro', id: f.id, scocca: s.id });
-    if (f.segue) { messaggio(`«${f.nome}» segue il pezzo «${nomePezzo(pezzo(f.segue))}»: sposta il pezzo, oppure togli «segue».`); return; }
+    const nSel = { tipo: 'foro', id: f.id, scocca: s.id };
+    if (e.shiftKey || e.ctrlKey || e.metaKey) { premuto = null; cliccaSel(nSel, e); return; }
+    // un foro che fa parte di una selezione multipla: trascinandolo si sposta tutto il selezionato
+    const insieme = multipla() && eSelezionato('foro', f.id, s.id);
+    if (!insieme) seleziona(nSel);
+    if (f.segue && !insieme) { messaggio(`«${f.nome}» segue il pezzo «${nomePezzo(pezzo(f.segue))}»: sposta il pezzo, oppure togli «segue».`); return; }
     const F = basisFaccia(s, f.faccia), v = viste[s.id];
     const grp = F.gruppo === 'guscio' ? v.gG : v.gr;
     grp.updateMatrixWorld();
@@ -1385,7 +1436,7 @@ canvas.addEventListener('pointerdown', e => {
     const P = raggio.ray.intersectPlane(piano, new V());
     if (!P) return;
     const uv = q => { const d = q.clone().applyMatrix4(inv).sub(F.O); return [d.dot(F.U), d.dot(F.V)]; };
-    trascinaForo = { s, f, piano, uv, inizio: uv(P), u0: f.u, v0: f.v, mosso: false };
+    trascinaForo = { s, f, piano, uv, inizio: uv(P), u0: f.u, v0: f.v, mosso: false, insieme: insieme ? { base: istantanea(), d: null } : null };
     orbit.enabled = false;
     canvas.setPointerCapture(e.pointerId);
   }
@@ -1397,6 +1448,13 @@ canvas.addEventListener('pointermove', e => {
   const P = raggio.ray.intersectPlane(trascinaForo.piano, new V()); if (!P) return;
   const [cu, cv] = trascinaForo.uv(P), t = trascinaForo, passo = S.vista.passo;
   const du = Math.round((cu - t.inizio[0]) / passo) * passo, dv = Math.round((cv - t.inizio[1]) / passo) * passo;
+  if (t.insieme) {
+    const d = deltaFaccia(t.f.faccia, du, dv);
+    if (t.insieme.d && t.insieme.d.equals(d)) return;
+    t.insieme.d = d; t.mosso = d.lengthSq() > 0;
+    spostaSelezione(d, t.insieme.base); aggiornaVivo();
+    return;
+  }
   const nu = r3(t.u0 + du), nv = r3(t.v0 + dv);
   if (nu !== t.f.u || nv !== t.f.v) {
     t.f.u = nu; t.f.v = nv; t.mosso = true;
@@ -1409,8 +1467,9 @@ function geomFondoVivo(s) {
 }
 canvas.addEventListener('pointerup', e => {
   if (trascinaForo) {
-    const mosso = trascinaForo.mosso; trascinaForo = null; orbit.enabled = true;
+    const t = trascinaForo, mosso = t.mosso; trascinaForo = null; orbit.enabled = true;
     if (mosso) { commit(); aggiornaScena(); }
+    else if (t.insieme) seleziona({ tipo: 'foro', id: t.f.id, scocca: t.s.id }); // clic senza trascinare: solo questo foro
     premuto = null; return;
   }
   if (!premuto || e.button !== 0) return;
@@ -1419,9 +1478,11 @@ canvas.addEventListener('pointerup', e => {
   if (!clic) return;
   if (quota.attiva) { puntoQuota(e); return; }
   const h = colpisci(e, oggettiPicking({ fori: false }))[0];
-  if (!h) { seleziona(null); return; }
+  const conTasto = e.shiftKey || e.ctrlKey || e.metaKey;
+  if (!h) { if (!conTasto) seleziona(null); return; }
   const p = pezzoDaOggetto(h.object);
-  if (p) { seleziona({ tipo: 'pezzo', id: p.id }); return; }
+  if (p) { cliccaSel({ tipo: 'pezzo', id: p.id }, e); return; }
+  if (conTasto) return;
   const sid = h.object.userData.scocca;
   if (sid && sid !== S.vista.attiva) { S.vista.attiva = sid; seleziona(null); aggiornaScena(); disegnaSx(); }
   else seleziona(null);
@@ -1499,7 +1560,7 @@ function aggiungiPezzo(L, s, punto = null, base = null) {
   if (p.appeso) zAppeso(p);
   if (S.vista.dentro) tieniDentro(p);
   S.vista.attiva = s.id;
-  sel = { tipo: 'pezzo', id: p.id };
+  selUno({ tipo: 'pezzo', id: p.id });
   aggiornaScena(); commit(); disegnaSx(); disegnaDx();
   messaggio(`Aggiunto «${L.nome}» in «${s.nome}».`);
   return p;
@@ -1521,7 +1582,7 @@ function preparaRegge(q, alzo = 5) {
 }
 function fineSupporti(s, testo, selId) {
   normalizza(s);
-  if (selId) sel = { tipo: 'pezzo', id: selId };
+  if (selId) selUno({ tipo: 'pezzo', id: selId });
   S.vista.attiva = s.id;
   aggiornaScena(); commit(); disegnaSx(); disegnaDx();
   messaggio(testo);
@@ -1588,7 +1649,10 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); eliminaSelezione(); return; }
   if (!freccia) return;
   e.preventDefault();
-  if (sel.tipo === 'pezzo') {
+  if (multipla()) {
+    // insieme: frecce = x / y come la vista dall'alto, PagSu / PagGiù = z (i fori sulle pareti seguono x / y / z)
+    spostaSelezione(new V(...freccia).multiplyScalar(passo));
+  } else if (sel.tipo === 'pezzo') {
     const p = pezzo(sel.id); if (!p || p.bloccato) return;
     const d = new V(...freccia).multiplyScalar(passo); if (p.appeso) d.z = 0;
     spostaConFigli(p, d);
@@ -1626,7 +1690,7 @@ function salvaLocale() { try { localStorage.setItem(CHIAVE, JSON.stringify(S)); 
 function ripristina(j) {
   const vista = S.vista; // la vista (camera, guscio trasparente...) resta quella attuale
   S = JSON.parse(j); S.vista = Object.assign(vistaPredefinita(), S.vista);
-  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
+  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) selVuota();
   aggiornaScena(); disegnaSx(); disegnaDx(); aggiornaBottoniStoria();
   clearTimeout(tSalva); tSalva = setTimeout(salvaLocale, 400);
   salvaFilePresto(); salvaCloudPresto();
@@ -1784,7 +1848,7 @@ function disegnaSx() {
 }
 function selettoreScocca() {
   return el('div', { class: 'riga senza' }, el('label', {}, 'Scocca attiva'),
-    el('select', { onchange: e => { S.vista.attiva = e.target.value; sel = null; aggiornaScena(); disegnaSx(); centra(); } },
+    el('select', { onchange: e => { S.vista.attiva = e.target.value; selVuota(); aggiornaScena(); disegnaSx(); centra(); } },
       S.scocche.map(s => el('option', { value: s.id, selected: s.id === S.vista.attiva }, s.nome))));
 }
 
@@ -1805,7 +1869,7 @@ function pannelloScocca() {
     const n = pezziDi(s).length;
     if (!confirm(`Togliere «${s.nome}»${n ? ` e i ${n} pezzi sistemati dentro` : ''}? (si può annullare con Ctrl+Z)`)) return;
     S.pezzi = S.pezzi.filter(p => p.scocca !== s.id); S.scocche = S.scocche.filter(x => x !== s);
-    S.vista.attiva = S.scocche[0].id; sel = null; aggiornaScena(); commit(); disegnaSx();
+    S.vista.attiva = S.scocche[0].id; selVuota(); aggiornaScena(); commit(); disegnaSx();
   };
   const preset = id => { const n = aggiungiPreset(id); S.vista.attiva = n.id; aggiornaScena(); commit(); disegnaSx(); inquadra(DIREZIONI.prospettiva); };
   const dimI = () => `${fmt(G.larg - 2 * G.pareti)} × ${fmt(G.prof - 2 * G.pareti)} mm`;
@@ -1860,7 +1924,7 @@ function pannelloFori() {
   const opzPezzi = () => [['', '—'], ...pezziDi(s).map(p => [p.id, nomePezzo(p)])];
   const nuovo = () => {
     const f = sistemaForo({ nome: 'Foro ' + (s.fori.length + 1), u: s.guscio.larg / 2, v: s.guscio.prof / 2 });
-    s.fori.push(f); sel = { tipo: 'foro', id: f.id, scocca: s.id }; aggiornaScena(); commit(); disegnaSx();
+    s.fori.push(f); selUno({ tipo: 'foro', id: f.id, scocca: s.id }); aggiornaScena(); commit(); disegnaSx();
   };
   const tab = el('table', { class: 'fori' },
     el('thead', {}, el('tr', {}, ['Nome', 'Faccia', 'Forma', 'Ø / L', 'H', 'r', 'u', 'v', 'Prov.', 'Segue', ''].map(t => el('th', {}, t)))),
@@ -1874,9 +1938,15 @@ function pannelloFori() {
     el('div', { style: 'overflow-x:auto' }, tab));
 }
 function rigaForo(s, f, opzPezzi) {
-  const tr = el('tr', { class: [sel?.id === f.id ? 'sel' : '', f.provvisorio ? 'prov' : ''].join(' '), 'data-foro': f.id });
-  const selez = () => { if (sel?.id !== f.id) { sel = { tipo: 'foro', id: f.id, scocca: s.id }; document.querySelectorAll('table.fori tr').forEach(r => r.classList.toggle('sel', r.dataset.foro === f.id)); aggiornaScena(); disegnaDx(); } };
-  tr.addEventListener('focusin', selez); tr.addEventListener('click', selez);
+  const tr = el('tr', { class: [eSelezionato('foro', f.id, s.id) ? 'sel' : '', f.provvisorio ? 'prov' : ''].join(' '), 'data-foro': f.id, title: 'Maiusc o Ctrl + clic: aggiunge o toglie dalla selezione' });
+  const segna = () => document.querySelectorAll('table.fori tr[data-foro]').forEach(r => r.classList.toggle('sel', eSelezionato('foro', r.dataset.foro, s.id)));
+  const selez = () => { if (eSelezionato('foro', f.id, s.id)) return; selUno({ tipo: 'foro', id: f.id, scocca: s.id }); segna(); aggiornaScena(); disegnaDx(); };
+  tr.addEventListener('focusin', selez);
+  tr.addEventListener('click', e => {
+    if ((e.shiftKey || e.ctrlKey || e.metaKey) && !e.target.closest('input,select,button')) { e.preventDefault(); attivaSel({ tipo: 'foro', id: f.id, scocca: s.id }); segna(); aggiornaScena(); disegnaDx(); return; }
+    if (!e.target.closest('input,select,button') && multipla()) { selUno({ tipo: 'foro', id: f.id, scocca: s.id }); segna(); aggiornaScena(); disegnaDx(); return; }
+    selez();
+  });
   const num = (k, dis = () => false) => {
     const i = el('input', { type: 'text', class: 'n', value: fmtIn(f[k]), inputmode: 'decimal' });
     i.addEventListener('input', () => { const v = leggiNum(i.value); if (isFinite(v)) { f[k] = v; aggiornaScena(); } });
@@ -1898,7 +1968,7 @@ function rigaForo(s, f, opzPezzi) {
     num('alt', circ), num('raggio', circ), num('u', () => !!f.segue), num('v', () => !!f.segue),
     el('td', {}, el('input', { type: 'checkbox', checked: f.provvisorio, onchange: e => { f.provvisorio = e.target.checked; tr.classList.toggle('prov', f.provvisorio); aggiornaScena(); commit(); } })),
     selF('segue', opzPezzi()),
-    el('td', {}, el('button', { class: 'piccolo pericolo', title: 'Elimina il foro', onclick: e => { e.stopPropagation(); s.fori = s.fori.filter(x => x !== f); if (sel?.id === f.id) sel = null; aggiornaScena(); commit(); disegnaSx(); } }, '✕')));
+    el('td', {}, el('button', { class: 'piccolo pericolo', title: 'Elimina il foro', onclick: e => { e.stopPropagation(); s.fori = s.fori.filter(x => x !== f); if (sel?.id === f.id) selVuota(); aggiornaScena(); commit(); disegnaSx(); } }, '✕')));
   return tr;
 }
 
@@ -1920,6 +1990,8 @@ function pannelloLibreria() {
           btn('+ Aggiungi', () => aggiungiSupporto(k, attiva()), { class: 'piccolo', title: 'Al centro della scocca attiva, sul fondo' })),
         el('div', { class: 'tenue' }, t.spiega));
       c.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', 'sup:' + k); e.dataTransfer.effectAllowed = 'copy'; });
+      c.addEventListener('click', e => { if (!e.target.closest('button,input,select,textarea,a,label')) selezionaDaLib('sup:' + k); });
+      c.title = 'Clic: seleziona nel modello i supporti di questo tipo; trascina sulla scena per aggiungerne uno';
       return c;
     }),
     el('h3', {}, 'Pezzi'),
@@ -1952,6 +2024,8 @@ function cartaLib(L, s) {
   const usati = () => S.pezzi.filter(p => p.lib === L.id).length;
   const carta = el('div', { class: 'carta' + (chiaveLibSel() === L.id ? ' sel' : ''), draggable: 'true', 'data-lib': L.id });
   carta.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', L.id); e.dataTransfer.effectAllowed = 'copy'; });
+  carta.addEventListener('click', e => { if (!e.target.closest('button,input,select,textarea,a,label,.editor')) selezionaDaLib(L.id); });
+  carta.title = 'Clic: seleziona nel modello le copie di questo pezzo; trascina sulla scena per aggiungerne una';
   const aperto = espansi.has(L.id);
   const ridisegna = () => { carta.replaceWith(cartaLib(L, s)); };
   carta.append(...[
@@ -2028,7 +2102,7 @@ function pannelloSistemati() {
       el('div', { style: 'margin-top:8px;font-weight:600;color:' + (s.id === S.vista.attiva ? '#1f4e9a' : '#444') }, `${s.nome} (${pezziDi(s).filter(p => !eSupporto(p)).length} pezzi, ${pezziDi(s).filter(eSupporto).length} supporti)`),
       [...pezziDi(s).filter(p => !eSupporto(p)), ...pezziDi(s).filter(eSupporto)].map(p => {
         const L = defDi(p);
-        return el('div', { class: 'lista-el' + (sel?.tipo === 'pezzo' && sel.id === p.id ? ' sel' : ''), onclick: () => seleziona({ tipo: 'pezzo', id: p.id }) },
+        return el('div', { class: 'lista-el' + (eSelezionato('pezzo', p.id) ? ' sel' : ''), title: 'Clic: seleziona; Maiusc o Ctrl + clic: aggiunge o toglie dalla selezione', onclick: e => cliccaSel({ tipo: 'pezzo', id: p.id }, e) },
           el('span', { class: 'camp', style: `background:${L.colore}` }),
           el('span', { style: 'flex:1' }, eSupporto(p) ? '▤ ' : '', nomePezzo(p), el('span', { class: 'tenue' }, eSupporto(p) ? ' · ' + dove(p) + (p.regge && pezzo(p.regge) ? ', regge ' + nomePezzo(pezzo(p.regge)) : '') : ' · ' + L.breve)),
           vivo(() => mappaConflitti.has(p.id) ? el('span', { class: 'x', title: mappaConflitti.get(p.id).join(', ') }, '⚠') : el('span')),
@@ -2044,11 +2118,32 @@ function disegnaDx(rifaiSx = true) {
   const prima = rinfreschi.length;
   const c = document.getElementById('selezione');
   let contenuto;
-  if (sel?.tipo === 'pezzo' && pezzo(sel.id)) contenuto = pannelloPezzo(pezzo(sel.id));
+  if (multipla()) contenuto = pannelloMulti();
+  else if (sel?.tipo === 'pezzo' && pezzo(sel.id)) contenuto = pannelloPezzo(pezzo(sel.id));
   else if (sel?.tipo === 'foro' && scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id)) contenuto = pannelloForo(scocca(sel.scocca), foro(scocca(sel.scocca), sel.id));
   else contenuto = pannelloRiepilogo();
   c.replaceChildren(contenuto);
   rinfreschiDx = rinfreschi.slice(prima);
+}
+function pannelloMulti() {
+  const tutti = selezionati();
+  const np = tutti.filter(x => x.tipo === 'pezzo' && !eSupporto(pezzo(x.id))).length, ns = tutti.filter(x => x.tipo === 'pezzo' && eSupporto(pezzo(x.id))).length, nf = tutti.filter(x => x.tipo === 'foro').length;
+  const conta = [np && `${np} pezzi`, ns && `${ns} supporti`, nf && `${nf} fori`].filter(Boolean).join(', ');
+  const fermi = tutti.filter(x => x.tipo === 'pezzo' ? pezzo(x.id)?.bloccato : foro(scocca(x.scocca), x.id)?.segue).length;
+  const delta = { x: 0, y: 0, z: 0 };
+  const campo = k => { const i = el('input', { type: 'text', class: 'n', value: '0', inputmode: 'decimal', style: 'width:52px' }); i.addEventListener('input', () => { const v = leggiNum(i.value); delta[k] = isFinite(v) ? v : 0; }); return el('span', {}, k + ' ', i, ' '); };
+  return el('div', {},
+    el('h3', {}, `${tutti.length} oggetti selezionati`),
+    el('div', { class: 'tenue' }, conta),
+    el('div', { class: 'spiega' }, 'Maiusc o Ctrl + clic (nella scena, in Sistemati, nella tabella dei fori) aggiunge o toglie. Il gizmo, le frecce (0,1 mm; Maiusc: passo della griglia; PagSu / PagGiù: z) o «Sposta di» muovono tutto insieme. I pezzi appesi al coperchio non cambiano altezza; i fori restano sulla loro faccia.'),
+    fermi ? el('div', { class: 'tenue' }, `${fermi} restano fermi (bloccati o fori che seguono un pezzo).`) : null,
+    el('div', { class: 'riga senza' }, el('label', {}, 'Sposta di (mm)'), el('div', {}, campo('x'), campo('y'), campo('z'),
+      btn('Sposta', () => { const r = spostaSelezione(new V(delta.x, delta.y, delta.z)); aggiornaScena(); commit(); disegnaDx(); messaggio(`Spostati ${r.n} oggetti.`); }, { class: 'piccolo' }))),
+    el('div', { class: 'tenue' }, 'x verso destra, y verso il davanti, z in su.'),
+    el('div', { style: 'margin:6px 0' }, tutti.map(x => el('div', { class: 'lista-el', title: 'Clic: seleziona solo questo' , onclick: () => seleziona(x) },
+      el('span', { style: 'flex:1' }, nomeSel(x)),
+      btn('✕', ev => { ev.stopPropagation(); attivaSel(x); aggiornaScena(); disegnaDx(); disegnaSxSe('sistemati'); disegnaSxSe('fori'); }, { class: 'piccolo', title: 'Togli dalla selezione' })))),
+    bottoni(btn('Deseleziona', () => seleziona(null), { class: 'piccolo' }), btn('Elimina tutti', () => eliminaSelezione(), { class: 'pericolo' })));
 }
 function pannelloRiepilogo() {
   const s = attiva(); const G = s.guscio;
@@ -2205,30 +2300,136 @@ function pannelloForo(s, f) {
 function disegnaSxSe(k) { if (scheda === k) disegnaSx(); }
 
 /* ======================= AZIONI ======================= */
-function seleziona(n) {
-  sel = n;
+function seleziona(n, altri = []) {
+  sel = n || null; selAltri = n ? altri.filter(a => !stessaSel(a, n)) : [];
   if (n?.tipo === 'pezzo') { const p = pezzo(n.id); if (p) S.vista.attiva = p.scocca; }
   if (n?.tipo === 'foro') S.vista.attiva = n.scocca;
   aggiornaScena();
   if (scheda === 'sistemati' || scheda === 'fori') disegnaSx(); else { disegnaDx(); if (scheda === 'libreria') evidenziaLibreria(); }
 }
+// toglie dalla selezione ciò che non c'è più o non si vede (modulo nascosto, livello Sostegni spento)
+function valido(n) {
+  if (!n) return false;
+  if (n.tipo === 'pezzo') { const p = pezzo(n.id); return !!p && !nascosta(scocca(p.scocca)) && !(inSostegni(p) && S.vista.sostegni === false); }
+  const s = scocca(n.scocca); return !!s && !!foro(s, n.id) && !nascosta(s);
+}
+function pulisciSel() {
+  if (sel && !scocca(sel.scocca || pezzo(sel.id)?.scocca)) sel = null;
+  if (sel && sel.tipo === 'pezzo' && !pezzo(sel.id)) sel = null;
+  if (sel && sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))) sel = null;
+  const l = []; for (const n of selAltri) if (valido(n) && !stessaSel(n, sel) && !l.some(x => stessaSel(x, n))) l.push(n);
+  selAltri = l;
+  if (!sel && selAltri.length) sel = selAltri.shift();
+}
+// aggiunge o toglie un oggetto dalla selezione (senza ridisegnare)
+function attivaSel(n) {
+  if (stessaSel(n, sel)) { sel = selAltri.shift() || null; return; }
+  const i = selAltri.findIndex(x => stessaSel(x, n));
+  if (i >= 0) { selAltri.splice(i, 1); return; }
+  if (!sel) sel = n; else selAltri.push(n);
+}
+// clic su un oggetto: con Maiusc / Ctrl / Cmd si aggiunge o si toglie, senza si sceglie solo quello
+function cliccaSel(n, e) {
+  if (e && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+    attivaSel(n);
+    if (sel?.tipo === 'pezzo' && pezzo(sel.id)) S.vista.attiva = pezzo(sel.id).scocca;
+    aggiornaScena();
+    if (scheda === 'sistemati' || scheda === 'fori') disegnaSx(); else { disegnaDx(); if (scheda === 'libreria') evidenziaLibreria(false); }
+    const k = selezionati().length;
+    if (k > 1) messaggio(`${k} oggetti selezionati: frecce o gizmo li spostano insieme.`);
+    return;
+  }
+  seleziona(n);
+}
+const nomeSel = n => n.tipo === 'pezzo' ? (pezzo(n.id) ? (eSupporto(pezzo(n.id)) ? '▤ ' : '') + nomePezzo(pezzo(n.id)) : '?') : '○ foro ' + (foro(scocca(n.scocca), n.id)?.nome || '?');
+// posizioni di tutti i pezzi e fori, per ripartire dallo stesso punto mentre si trascina
+function istantanea() {
+  return { pezzi: new Map(S.pezzi.map(p => [p, { x: p.x, y: p.y, z: p.z }])), fori: new Map(S.scocche.flatMap(s => s.fori.map(f => [f, { u: f.u, v: f.v }]))) };
+}
+function rimetti(b) { for (const [p, q] of b.pezzi) Object.assign(p, q); for (const [f, q] of b.fori) Object.assign(f, q); }
+// sposta tutto il selezionato di d (mm, coordinate della scocca: x a destra, y verso il davanti, z in su);
+// i pezzi bloccati e i fori che seguono un pezzo restano fermi; i pezzi appesi non cambiano altezza
+function spostaSelezione(d, base = null) {
+  if (base) rimetti(base);
+  const visti = new Set(); let n = 0, fermi = 0;
+  for (const x of selezionati()) {
+    if (x.tipo !== 'pezzo') continue;
+    const p = pezzo(x.id); if (!p) continue;
+    if (p.bloccato) { fermi++; continue; }
+    const dd = d.clone(); if (p.appeso) dd.z = 0;
+    spostaConFigli(p, dd, visti); n++;
+  }
+  for (const x of selezionati()) {
+    if (x.tipo !== 'foro') continue;
+    const s = scocca(x.scocca), f = s && foro(s, x.id); if (!f) continue;
+    if (f.segue) { fermi++; continue; }
+    const [du, dv] = coordFaccia(f.faccia, d); f.u = r3(f.u + du); f.v = r3(f.v + dv); n++;
+  }
+  return { n, fermi };
+}
+// scocche toccate dalla selezione
+function scoccheSel() { return [...new Set(selezionati().map(x => x.tipo === 'pezzo' ? pezzo(x.id)?.scocca : x.scocca).filter(Boolean))].map(scocca).filter(Boolean); }
+// centro della selezione nella scena (dove sta il gizmo)
+function centroSelezione() {
+  const pts = [];
+  for (const x of selezionati()) {
+    if (x.tipo === 'pezzo') { const p = pezzo(x.id), o = p && viste[p.scocca]?.oggetti.get(p.id); if (o) pts.push(o.getWorldPosition(new V())); }
+    else {
+      const s = scocca(x.scocca), f = s && foro(s, x.id), v = s && viste[s.id]; if (!f || !v) continue;
+      const F = basisFaccia(s, f.faccia), grp = F.gruppo === 'guscio' ? v.gG : v.gr; grp.updateMatrixWorld();
+      pts.push(F.O.clone().addScaledVector(F.U, f.u).addScaledVector(F.V, f.v).applyMatrix4(grp.matrixWorld));
+    }
+  }
+  if (!pts.length) return null;
+  return pts.reduce((a, b) => a.add(b), new V()).multiplyScalar(1 / pts.length);
+}
+// ridisegno leggero durante il trascinamento di più oggetti
+function aggiornaVivo() {
+  for (const s of scoccheSel()) {
+    normalizza(s); const v = viste[s.id]; if (!v) continue;
+    for (const p of pezziDi(s)) { const o = v.oggetti.get(p.id); if (o) posizionaOggetto(o, p); }
+    disegnaMarcatori(s, v); geomGuscio(s); geomFondoVivo(s);
+  }
+  calcolaConflitti(); coloraPezzi(); aggiornaInfo();
+}
+// clic su una carta della libreria: si selezionano nel modello le sue copie (tutte, se sono più d'una)
+function selezionaDaLib(k) {
+  const tutte = S.pezzi.filter(p => (k.startsWith('sup:') ? p.sup?.tipo === k.slice(4) : p.lib === k) && valido({ tipo: 'pezzo', id: p.id }));
+  if (!tutte.length) { messaggio('Nel modello non c\'è nessuna copia visibile di questo pezzo: trascinalo sulla scena o premi «+ Aggiungi».'); return; }
+  const a = attiva();
+  tutte.sort((x, y) => (x.scocca === a.id ? 0 : 1) - (y.scocca === a.id ? 0 : 1));
+  const [primo, ...altri] = tutte.map(p => ({ tipo: 'pezzo', id: p.id }));
+  seleziona(primo, altri);
+  evidenziaLibreria(false);
+  messaggio(tutte.length > 1 ? `Selezionate le ${tutte.length} copie nel modello (a destra l'elenco: clic su una per sceglierla da sola).` : `Selezionato «${nomePezzo(tutte[0])}» nel modello.`);
+}
 function eliminaPezzo(p, aggiorna = true) {
   S.pezzi = S.pezzi.filter(q => q !== p);
   for (const s of S.scocche) for (const f of s.fori) if (f.segue === p.id) f.segue = null;
   for (const q of S.pezzi) { if (q.sopra === p.id) q.sopra = null; if (q.regge === p.id) q.regge = null; }
-  if (aggiorna) { if (sel?.id === p.id) sel = null; aggiornaScena(); commit(); disegnaSx(); }
+  if (aggiorna) { if (sel?.id === p.id) selVuota(); aggiornaScena(); commit(); disegnaSx(); }
 }
 function eliminaSelezione() {
   if (!sel) return;
+  if (multipla()) {
+    const tutti = selezionati(); let n = 0, fermi = 0;
+    for (const x of tutti) {
+      if (x.tipo === 'pezzo') { const p = pezzo(x.id); if (!p) continue; if (p.bloccato) { fermi++; continue; } eliminaPezzo(p, false); n++; }
+      else { const s = scocca(x.scocca), f = s && foro(s, x.id); if (!f) continue; s.fori = s.fori.filter(y => y !== f); n++; }
+    }
+    selVuota(); aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+    messaggio(`Eliminati ${n} oggetti` + (fermi ? ` (${fermi} bloccati restano)` : '') + '. Ctrl+Z li riporta.');
+    return;
+  }
   if (sel.tipo === 'pezzo') { const p = pezzo(sel.id); if (!p) return; if (p.bloccato) { messaggio('Il pezzo è bloccato: sbloccalo prima.'); return; } eliminaPezzo(p); messaggio(`Eliminato «${nomePezzo(p)}».`); }
-  else { const s = scocca(sel.scocca); const f = foro(s, sel.id); s.fori = s.fori.filter(x => x !== f); sel = null; aggiornaScena(); commit(); disegnaSx(); messaggio(`Eliminato il foro «${f.nome}».`); }
+  else { const s = scocca(sel.scocca); const f = foro(s, sel.id); s.fori = s.fori.filter(x => x !== f); selVuota(); aggiornaScena(); commit(); disegnaSx(); messaggio(`Eliminato il foro «${f.nome}».`); }
 }
 function duplicaPezzo(p) {
   const n = clona(p); n.id = uid(); n.sopra = null; n.bloccato = false; n.etichetta = p.etichetta ? p.etichetta + ' (copia)' : null;
   S.pezzi.push(n);
   sposta(n, new V(S.vista.passo * 5, S.vista.passo * 5, 0));
   if (S.vista.dentro) tieniDentro(n);
-  sel = { tipo: 'pezzo', id: n.id }; aggiornaScena(); commit(); disegnaSx();
+  selUno({ tipo: 'pezzo', id: n.id }); aggiornaScena(); commit(); disegnaSx();
 }
 let tMsg = null;
 function messaggio(t) {
@@ -2276,14 +2477,14 @@ function mostraModulo(s, si) {
   if (n.size >= S.scocche.length) { messaggio('Almeno un modulo resta visibile.'); disegnaModuli(); return; }
   S.vista.nascoste = [...n];
   if (nascosta(attiva())) S.vista.attiva = S.scocche.find(x => !nascosta(x)).id;
-  if (sel && ((sel.tipo === 'pezzo' && pezzo(sel.id) && nascosta(scocca(pezzo(sel.id).scocca))) || (sel.tipo === 'foro' && nascosta(scocca(sel.scocca))))) sel = null;
+  if (sel && ((sel.tipo === 'pezzo' && pezzo(sel.id) && nascosta(scocca(pezzo(sel.id).scocca))) || (sel.tipo === 'foro' && nascosta(scocca(sel.scocca))))) selVuota();
   aggiornaScena(); commit(); disegnaSx(); disegnaDx();
   inquadra(DIREZIONI.prospettiva);
 }
 function soloModulo(s) {
   S.vista.nascoste = S.scocche.filter(x => x !== s).map(x => x.id);
   S.vista.attiva = s.id;
-  if (sel && ((sel.tipo === 'pezzo' && pezzo(sel.id)?.scocca !== s.id) || (sel.tipo === 'foro' && sel.scocca !== s.id))) sel = null;
+  if (sel && ((sel.tipo === 'pezzo' && pezzo(sel.id)?.scocca !== s.id) || (sel.tipo === 'foro' && sel.scocca !== s.id))) selVuota();
   aggiornaScena(); commit(); disegnaSx(); disegnaDx();
   inquadra(DIREZIONI.prospettiva);
 }
@@ -2378,7 +2579,7 @@ function prendiDaFile(testo, msg) {
   const o = sistemaStato(JSON.parse(testo));
   fileProg.base = testo; fileProg.conflitto = false;
   S = o;
-  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
+  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) selVuota();
   for (const k of Object.keys(cache)) delete cache[k];
   aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
   messaggio(msg); mostraFile();
@@ -2478,7 +2679,7 @@ document.getElementById('fApri').onchange = e => {
   r.readAsText(file);
 };
 function caricaProgetto(o) {
-  S = sistemaStato(o); sel = null;
+  S = sistemaStato(o); selVuota();
   for (const k of Object.keys(cache)) delete cache[k];
   storia.lista = []; storia.i = -1;
   aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
@@ -2490,7 +2691,7 @@ document.getElementById('bStl').onclick = esportaStl;
 document.getElementById('bReset').onclick = () => {
   if (!confirm('Tornare ai preset scritti nel file (scocche, fori, disposizione, libreria)? Il progetto attuale si perde, salvalo prima in JSON se ti serve. (Ctrl+Z lo riporta indietro)')) return;
   const j = JSON.stringify(S);
-  statoIniziale(); sel = null; for (const k of Object.keys(cache)) delete cache[k];
+  statoIniziale(); selVuota(); for (const k of Object.keys(cache)) delete cache[k];
   if (storia.lista[storia.i] !== j) commit();
   aggiornaScena(); commit(); disegnaSx(); aggiornaPassi(); inquadra(DIREZIONI.prospettiva);
 };
@@ -2562,6 +2763,7 @@ function ascoltaCloud() {
     if (!d.exists()) { cloud.errore = `«${cloud.nome}» non c'è più nel cloud`; mostraCloud(); return; }
     const x = d.data(), mio = testoProg();
     cloud.errore = null;
+    if (x.nome && x.nome !== cloud.nome) { cloud.nome = x.nome; ricordaCloud(); } // rinominato altrove
     if ((x.ver || 0) <= cloud.ver && cloud.base !== null) {
       if (mio !== cloud.base) salvaCloudPresto(); // modifiche fatte qui mentre il cloud non era raggiungibile
       mostraCloud(); return;
@@ -2613,7 +2815,7 @@ function prendiDaCloud(x, msg) {
   if (x.nome) cloud.nome = x.nome;
   ricordaCloud();
   S = sistemaStato(JSON.parse(x.testo));
-  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
+  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) selVuota();
   for (const k of Object.keys(cache)) delete cache[k];
   aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
   messaggio(msg); mostraCloud();
@@ -2683,6 +2885,26 @@ async function apriDalCloud(id) {
     document.getElementById('finestraCloud')?.remove();
   } catch (e) { messaggio('Non riesco ad aprire dal cloud: ' + spiegaErrore(e)); }
 }
+async function rinominaCloud(id, vecchio) {
+  const nome = (prompt('Nuovo nome del progetto nel cloud:', vecchio || '') || '').trim();
+  if (!nome || nome === vecchio) return;
+  try {
+    await fb.fs.updateDoc(rifCloud(id), { nome });
+    if (id === cloud.id) { cloud.nome = nome; ricordaCloud(); mostraCloud(); }
+    messaggio(`Rinominato in «${nome}».`);
+  } catch (e) { messaggio('Non riesco a rinominare: ' + spiegaErrore(e)); }
+  finestraCloud();
+}
+async function eliminaCloud(id, nome) {
+  const collegato = id === cloud.id;
+  if (!confirm(`Eliminare «${nome}» dal cloud? Non si può annullare (Ctrl+Z non lo riporta).` + (collegato ? '\nÈ il progetto collegato: quello aperto qui resta nel browser, ma non si salva più nel cloud.' : ''))) return;
+  try {
+    if (collegato) scollegaCloud();
+    await fb.fs.deleteDoc(rifCloud(id));
+    messaggio(`Eliminato «${nome}» dal cloud.`);
+  } catch (e) { messaggio('Non riesco a eliminare: ' + spiegaErrore(e)); }
+  finestraCloud();
+}
 async function finestraCloud() {
   document.getElementById('finestraCloud')?.remove();
   const corpo = el('div', {}, el('p', { class: 'tenue' }, 'Carico…'));
@@ -2710,7 +2932,9 @@ async function finestraCloud() {
       const kb = x.testo ? Math.max(1, Math.round(x.testo.length / 1024)) + ' kB' : '';
       return el('div', { style: 'display:flex;gap:8px;align-items:center;padding:3px 0;border-top:1px solid #eee' },
         el('div', { style: 'flex:1' }, el('b', {}, x.nome || doc.id), doc.id === cloud.id ? ' (collegato)' : '', el('div', { class: 'tenue' }, [quando, x.da, kb].filter(Boolean).join(' · '))),
-        doc.id === cloud.id ? null : btn('Apri', () => apriDalCloud(doc.id), { class: 'piccolo', title: 'Carica questo progetto e lo collega (Ctrl+Z torna a quello di prima)' }));
+        doc.id === cloud.id ? null : btn('Apri', () => apriDalCloud(doc.id), { class: 'piccolo', title: 'Carica questo progetto e lo collega (Ctrl+Z torna a quello di prima)' }),
+        btn('Rinomina', () => rinominaCloud(doc.id, x.nome), { class: 'piccolo' }),
+        btn('✕', () => eliminaCloud(doc.id, x.nome || doc.id), { class: 'piccolo pericolo', title: 'Elimina dal cloud (non si può annullare)' }));
     });
     metti(testa, righe.length ? el('div', {}, righe) : el('p', { class: 'tenue' }, 'Nel cloud non c\'è ancora nessun progetto.'));
   } catch (e) { metti(testa, el('p', { class: 'conflitto' }, 'Non riesco a leggere l\'elenco: ' + spiegaErrore(e))); }
@@ -2742,7 +2966,7 @@ if (cloud.id) avviaCloud();
 (function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
 
 // per le prove dalla console
-window.banco = { fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI };
+window.banco = { selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI };
 </script>
 </body>
 </html>
