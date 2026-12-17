@@ -278,6 +278,9 @@ window.DATI_MAIOLICA = (function () {
   #vista { position: relative; overflow: hidden; background: #e9e6df; }
   #sx { grid-column: 1; grid-row: 2; } #vista { grid-column: 2; grid-row: 2; } #dx { grid-column: 3; grid-row: 2; }
   aside.chiuso { display: none; }
+  .velo { position: fixed; inset: 0; background: rgba(20, 30, 50, .35); display: flex; align-items: center; justify-content: center; z-index: 50; }
+  .finestra { background: #fff; border: 2px solid var(--rosso); border-radius: 8px; padding: 12px 16px; max-width: 460px; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .finestra p { margin: 6px 0 10px; }
   .maniglia { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 16px; height: 54px; padding: 0; border-radius: 0 6px 6px 0; opacity: .75; font-size: 13px; line-height: 1; }
   .maniglia:hover { opacity: 1; }
   #manSx { left: 0; border-left: 0; }
@@ -319,6 +322,7 @@ window.DATI_MAIOLICA = (function () {
     </div>
     <div class="gruppo"><span class="t">File</span>
       <button id="bSalva" title="Ctrl+S. La prima volta sceglie il file (es. in OneDrive); poi ogni modifica si salva lì">Salva</button><button id="bSalvaCome" title="Salva in un altro file e collega quello">Salva come…</button><button id="bApri" title="Apre un progetto JSON e lo collega">Apri</button><span id="statoFile"></span>
+      <button id="bCloud" title="Accesso con Google e progetti salvati nel cloud (Firebase)">☁ Cloud</button><span id="statoCloud"></span>
       <button id="bCsv">CSV fori</button><button id="bPng">PNG</button><button id="bLista">Lista pezzi</button><button id="bStl">STL</button>
       <button id="bReset" class="pericolo" title="Torna ai preset del file">Ricomincia</button>
       <input type="file" id="fApri" accept=".json,application/json" hidden>
@@ -1614,7 +1618,7 @@ function commit() {
   if (storia.lista.length > 150) storia.lista.shift();
   storia.i = storia.lista.length - 1;
   clearTimeout(tSalva); tSalva = setTimeout(salvaLocale, 400);
-  salvaFilePresto();
+  salvaFilePresto(); salvaCloudPresto();
   aggiornaBottoniStoria();
 }
 function commitPresto() { clearTimeout(tCommit); tCommit = setTimeout(commit, 500); }
@@ -1625,7 +1629,7 @@ function ripristina(j) {
   if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
   aggiornaScena(); disegnaSx(); disegnaDx(); aggiornaBottoniStoria();
   clearTimeout(tSalva); tSalva = setTimeout(salvaLocale, 400);
-  salvaFilePresto();
+  salvaFilePresto(); salvaCloudPresto();
 }
 function annulla() { commit(); if (storia.i > 0) { storia.i--; ripristina(storia.lista[storia.i]); messaggio('Annullato.'); } }
 function ripeti() { if (storia.i < storia.lista.length - 1) { storia.i++; ripristina(storia.lista[storia.i]); messaggio('Ripetuto.'); } }
@@ -2307,7 +2311,10 @@ document.getElementById('cDentro').onchange = e => { S.vista.dentro = e.target.c
 // Con un file in una cartella sincronizzata (OneDrive) il progetto passa da un computer all'altro.
 // Dove il browser non lo permette (Firefox) «Salva» scarica una copia del JSON.
 const fsOk = 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
-const fileProg = { handle: null, ok: false, ultimo: null, errore: null };
+// base = il testo del file come l'abbiamo letto o scritto l'ultima volta: se il file non è più così,
+// qualcun altro (un'altra persona, un altro computer) l'ha cambiato nel frattempo
+const fileProg = { handle: null, ok: false, ultimo: null, errore: null, base: null, conflitto: false, occupato: false };
+const testoProg = () => JSON.stringify(S, null, 1);
 const tipiJson = [{ description: 'Progetto Banco Maiolica', accept: { 'application/json': ['.json'] } }];
 function idb(op, val) {
   return new Promise(res => {
@@ -2332,25 +2339,85 @@ async function permesso(h, chiedi) {
     return chiedi ? (await h.requestPermission(o)) === 'granted' : false;
   } catch (e) { return false; }
 }
-async function scriviFile() {
+async function leggiFile() { const f = await fileProg.handle.getFile(); fileProg.dataFile = f.lastModified; return await f.text(); }
+// forza = scrive anche se il file è stato cambiato da altri (scelta «tieni la mia»)
+async function scriviFile(forza = false) {
   if (!fileProg.handle || !fileProg.ok) return;
+  if (fileProg.conflitto && !forza) { mostraFile(); return; }
+  if (fileProg.occupato) { salvaFilePresto(); return; }
+  fileProg.occupato = true;
   try {
+    const mio = testoProg();
+    if (!forza && fileProg.base !== null) {
+      const ora = await leggiFile();
+      if (ora !== fileProg.base && ora !== mio) { fileProg.occupato = false; conflittoFile(ora); return; }
+    }
     const w = await fileProg.handle.createWritable();
-    await w.write(JSON.stringify(S, null, 1)); await w.close();
+    await w.write(mio); await w.close();
+    fileProg.base = mio; fileProg.conflitto = false;
     fileProg.ultimo = new Date(); fileProg.errore = null;
   } catch (e) { fileProg.errore = e.message; }
+  fileProg.occupato = false;
   mostraFile();
 }
-let tFile = null;
-function salvaFilePresto() { if (fileProg.handle && fileProg.ok) { clearTimeout(tFile); tFile = setTimeout(scriviFile, 800); } }
-async function collega(h) {
-  fileProg.handle = h; fileProg.ok = await permesso(h, true);
+// controllo ogni 15 s e quando si torna sulla pagina: se il file è cambiato da altri
+// e qui non ci sono modifiche da salvare, si caricano le loro; se ci sono, si chiede
+async function controllaFile() {
+  if (!fileProg.handle || !fileProg.ok || fileProg.conflitto || fileProg.occupato || fileProg.base === null) return;
+  try {
+    const ora = await leggiFile();
+    if (ora === fileProg.base) return;
+    const mio = testoProg();
+    if (ora === mio) { fileProg.base = ora; return; }
+    if (mio === fileProg.base && !tFileAttivo) prendiDaFile(ora, `Arrivate le modifiche fatte altrove in «${fileProg.handle.name}» (Ctrl+Z torna a prima).`);
+    else conflittoFile(ora);
+  } catch (e) { /* file non raggiungibile per ora: riprova al prossimo giro */ }
+}
+// carica il progetto del file tenendo la storia: Ctrl+Z riporta alla versione di prima
+function prendiDaFile(testo, msg) {
+  const o = sistemaStato(JSON.parse(testo));
+  fileProg.base = testo; fileProg.conflitto = false;
+  S = o;
+  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
+  for (const k of Object.keys(cache)) delete cache[k];
+  aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
+  messaggio(msg); mostraFile();
+}
+function conflittoFile(testoAltro) {
+  fileProg.conflitto = true; fileProg.altro = testoAltro;
+  mostraFile(); finestraConflitto();
+}
+function finestraConflitto() {
+  document.getElementById('conflittoFile')?.remove();
+  if (!fileProg.conflitto) return;
+  const nome = fileProg.handle?.name || 'file';
+  let quando = '';
+  if (fileProg.dataFile) quando = ` (alle ${new Date(fileProg.dataFile).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })})`;
+  const chiudi = () => d.remove();
+  const d = el('div', { id: 'conflittoFile', class: 'velo' }, el('div', { class: 'finestra' },
+    el('h3', {}, 'Il file è stato cambiato da un\'altra parte'),
+    el('p', {}, `Mentre lavoravi, «${nome}» è stato salvato da un'altra persona o da un altro computer${quando}. Il salvataggio automatico è fermo finché non scegli.`),
+    bottoni(
+      btn('Carica la sua versione', () => { chiudi(); prendiDaFile(fileProg.altro, `Caricata la versione di «${nome}». Ctrl+Z torna alla tua (e la riscrive nel file).`); }, { title: 'Le tue modifiche non salvate restano nella storia: Ctrl+Z le riporta' }),
+      btn('Tieni la mia (sovrascrive)', async () => { chiudi(); fileProg.conflitto = false; await scriviFile(true); messaggio(`La tua versione è stata scritta in «${nome}».`); }, { class: 'pericolo' }),
+      btn('Scarica una copia della mia', () => scarica(`banco_maiolica_mia_${oggi()}.json`, testoProg(), 'application/json'))),
+    el('div', { class: 'tenue' }, 'Per non pestarsi i piedi: si lavora a turno e si chiude la pagina prima di passare la mano.'),
+    bottoni(btn('Decido dopo', chiudi, { class: 'piccolo' }))));
+  document.body.append(d);
+}
+setInterval(controllaFile, 15000);
+window.addEventListener('focus', () => controllaFile());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) controllaFile(); });
+let tFile = null, tFileAttivo = false;
+function salvaFilePresto() { if (fileProg.handle && fileProg.ok) { clearTimeout(tFile); tFileAttivo = true; tFile = setTimeout(() => { tFileAttivo = false; scriviFile(); }, 800); } }
+async function collega(h, base = null) {
+  fileProg.handle = h; fileProg.ok = await permesso(h, true); fileProg.base = base; fileProg.conflitto = false;
   await idb('put', h); mostraFile();
 }
 async function salvaCome() {
   try {
     const h = await showSaveFilePicker({ suggestedName: `banco_maiolica.json`, types: tipiJson });
-    await collega(h); await scriviFile();
+    await collega(h); await scriviFile(true);
     if (fileProg.ok) messaggio(`Progetto salvato in «${h.name}»: d'ora in poi ogni modifica si salva lì.`);
   } catch (e) { if (e.name !== 'AbortError') messaggio('Non riesco a salvare: ' + e.message); }
 }
@@ -2359,8 +2426,9 @@ async function salva() {
   if (!fsOk) { scarica(`banco_maiolica_${oggi()}.json`, JSON.stringify(S, null, 1), 'application/json'); messaggio('Progetto scaricato (questo browser non può scrivere direttamente nel file: aprilo con «Apri JSON» sull\'altro computer).'); return; }
   if (!fileProg.handle) return salvaCome();
   if (!fileProg.ok) fileProg.ok = await permesso(fileProg.handle, true);
+  if (fileProg.conflitto) { finestraConflitto(); return; }
   await scriviFile();
-  if (fileProg.ok && !fileProg.errore) messaggio(`Salvato in «${fileProg.handle.name}».`);
+  if (fileProg.ok && !fileProg.errore && !fileProg.conflitto) messaggio(`Salvato in «${fileProg.handle.name}».`);
 }
 async function apri() {
   if (!fsOk) { document.getElementById('fApri').click(); return; }
@@ -2368,7 +2436,7 @@ async function apri() {
     const [h] = await showOpenFilePicker({ types: tipiJson });
     const testo = await (await h.getFile()).text();
     caricaProgetto(JSON.parse(testo));
-    await collega(h);
+    await collega(h, testo);
     messaggio(`Aperto «${h.name}»` + (fileProg.ok ? ': ogni modifica si salva lì.' : ' (in sola lettura: «Salva» chiede il permesso).'));
   } catch (e) { if (e.name !== 'AbortError') messaggio('Non riesco ad aprire il file: ' + e.message); }
 }
@@ -2380,16 +2448,18 @@ function mostraFile() {
   if (!fileProg.ok) { b.replaceChildren(el('button', { class: 'piccolo', title: 'Il browser chiede di nuovo il permesso di scrivere nel file', onclick: async () => { fileProg.ok = await permesso(h, true); if (fileProg.ok) { await riprendiDaFile(); } mostraFile(); } }, `Ricollega «${h.name}»`)); return; }
   const ora = fileProg.ultimo ? fileProg.ultimo.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
   b.innerHTML = '';
+  if (fileProg.conflitto) { b.append(el('button', { class: 'piccolo pericolo', style: 'border-color:#c62828;color:#c62828', title: 'Il file è stato cambiato da un\'altra parte: il salvataggio è fermo', onclick: finestraConflitto }, `⚠ «${h.name}» cambiato altrove: scegli`)); return; }
   b.append(el('span', { class: fileProg.errore ? 'conflitto' : 'tenue', title: fileProg.errore || 'Ogni modifica si salva in questo file' }, fileProg.errore ? `«${h.name}»: errore` : `📄 ${h.name} · salvato ${ora}`));
 }
 // riaprendo la pagina: se il file collegato è più nuovo del salvataggio del browser, si riprende dal file
 async function riprendiDaFile() {
   try {
-    const testo = await (await fileProg.handle.getFile()).text();
-    if (testo && testo !== JSON.stringify(S, null, 1)) {
+    const testo = await leggiFile();
+    fileProg.base = testo;
+    if (testo && testo !== testoProg()) {
       const o = JSON.parse(testo);
-      if (confirm(`Il file «${fileProg.handle.name}» è diverso dal progetto aperto (forse è stato cambiato su un altro computer). Lo carico?\n(OK = carica il file; Annulla = tieni questo e lo scrive nel file)`)) { caricaProgetto(o); messaggio(`Ripreso da «${fileProg.handle.name}».`); }
-      else await scriviFile();
+      if (confirm(`Il file «${fileProg.handle.name}» è diverso dal progetto aperto (forse è stato cambiato su un altro computer). Lo carico?\n(OK = carica il file; Annulla = tieni questo e lo scrive nel file)`)) { caricaProgetto(o); fileProg.base = testo; messaggio(`Ripreso da «${fileProg.handle.name}».`); }
+      else await scriviFile(true);
     }
   } catch (e) { messaggio('Non riesco a leggere il file collegato: ' + e.message); }
 }
@@ -2426,6 +2496,227 @@ document.getElementById('bReset').onclick = () => {
 };
 document.querySelectorAll('#schede button').forEach(b => b.addEventListener('click', () => { scheda = b.dataset.scheda; disegnaSx(); }));
 
+/* ======================= CLOUD (Firebase: accesso con Google, progetti in Firestore) ======================= */
+// Ogni progetto è un documento progetti/{id}: { nome, testo (il JSON del progetto), ver, aggiornato, da }.
+// Con un progetto del cloud collegato, ogni modifica si salva anche lì (come il file collegato);
+// ver cresce a ogni salvataggio: se nel cloud c'è una ver diversa da quella che conosciamo, l'ha cambiato
+// qualcun altro (un altro computer). Le regole di Firestore lasciano leggere e scrivere solo l'autore.
+// Serve la pagina online (https) o su localhost: da file aperto col doppio clic il cloud non c'è.
+// Il salvataggio nel browser e nel file JSON restano: il cloud è in più.
+const firebaseConfig = {
+  apiKey: 'AIzaSyDadQOK0ZFg77By4W9SzsiHCaxSR9S7MIU',
+  authDomain: 'maiolica.firebaseapp.com',
+  projectId: 'maiolica',
+  storageBucket: 'maiolica.firebasestorage.app',
+  messagingSenderId: '411741143653',
+  appId: '1:411741143653:web:de67d39515c939533b3c8c'
+};
+const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/12.6.0/';
+const CHIAVE_CLOUD = 'banco_maiolica_cloud';
+const LIMITE_CLOUD = 1000000; // un documento Firestore tiene al massimo 1 MiB
+// id/nome = progetto collegato; ver/base = versione e testo del cloud come li abbiamo letti o scritti l'ultima volta
+const cloud = { pronto: false, avvio: null, errore: null, utente: null, id: null, nome: null, ver: 0, base: null, conflitto: false, altro: null, occupato: false, ultimo: null, stacca: null };
+let fb = null, tCloud = null, tCloudAttivo = false;
+try { Object.assign(cloud, JSON.parse(localStorage.getItem(CHIAVE_CLOUD) || '{}')); } catch (e) { }
+function ricordaCloud() {
+  try { if (cloud.id) localStorage.setItem(CHIAVE_CLOUD, JSON.stringify({ id: cloud.id, nome: cloud.nome, ver: cloud.ver, base: cloud.base })); else localStorage.removeItem(CHIAVE_CLOUD); } catch (e) { }
+}
+function spiegaErrore(e) {
+  const c = e?.code || '';
+  if (c.includes('permission-denied')) return 'accesso negato: il cloud del banco è riservato all\'account dell\'autore';
+  if (c.includes('unavailable') || c.includes('network')) return 'cloud non raggiungibile (internet?)';
+  if (c.includes('popup-closed') || c.includes('cancelled-popup')) return 'accesso annullato';
+  if (c.includes('popup-blocked')) return 'il browser ha bloccato la finestra di accesso: permetti i popup per questa pagina';
+  if (c.includes('unauthorized-domain')) return `questo indirizzo (${location.hostname}) non è tra i domini autorizzati di Firebase Authentication`;
+  return e?.message || String(e);
+}
+const dispositivo = () => (navigator.userAgentData?.platform || navigator.platform || '') + ' · ' + (/Edg\//.test(navigator.userAgent) ? 'Edge' : /Chrome\//.test(navigator.userAgent) ? 'Chrome' : /Firefox\//.test(navigator.userAgent) ? 'Firefox' : 'browser');
+function avviaCloud() {
+  if (cloud.avvio) return cloud.avvio;
+  cloud.avvio = (async () => {
+    if (!/^https?:$/.test(location.protocol)) { cloud.errore = 'il cloud funziona solo dalla pagina online (non dal file aperto col doppio clic)'; mostraCloud(); return; }
+    try {
+      const [a, au, fs] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(FIREBASE_SDK + `firebase-${n}.js`)));
+      const app = a.initializeApp(firebaseConfig);
+      fb = { auth: au.getAuth(app), db: fs.getFirestore(app), au, fs };
+      cloud.pronto = true; cloud.errore = null;
+      au.onAuthStateChanged(fb.auth, u => {
+        cloud.utente = u;
+        if (u && cloud.id) ascoltaCloud(); else staccaCloud();
+        mostraCloud(); document.getElementById('finestraCloud') && finestraCloud();
+      });
+    } catch (e) { cloud.errore = 'Firebase non caricato (serve internet): ' + (e.message || e); }
+    mostraCloud();
+  })();
+  return cloud.avvio;
+}
+const rifCloud = id => fb.fs.doc(fb.db, 'progetti', id);
+function staccaCloud() { if (cloud.stacca) { cloud.stacca(); cloud.stacca = null; } }
+// il documento collegato si ascolta in diretta: le modifiche fatte altrove arrivano da sole
+function ascoltaCloud() {
+  staccaCloud();
+  if (!fb || !cloud.utente || !cloud.id) return;
+  const id = cloud.id;
+  cloud.stacca = fb.fs.onSnapshot(rifCloud(id), d => {
+    if (id !== cloud.id || d.metadata.hasPendingWrites) return;
+    if (!d.exists()) { cloud.errore = `«${cloud.nome}» non c'è più nel cloud`; mostraCloud(); return; }
+    const x = d.data(), mio = testoProg();
+    cloud.errore = null;
+    if ((x.ver || 0) <= cloud.ver && cloud.base !== null) {
+      if (mio !== cloud.base) salvaCloudPresto(); // modifiche fatte qui mentre il cloud non era raggiungibile
+      mostraCloud(); return;
+    }
+    if (x.testo === mio) { cloud.ver = x.ver || 0; cloud.base = mio; ricordaCloud(); mostraCloud(); return; }
+    if (cloud.conflitto) { cloud.altro = x; mostraCloud(); return; }
+    if (mio === cloud.base && !tCloudAttivo && !cloud.occupato) prendiDaCloud(x, `Arrivate le modifiche fatte altrove in «${x.nome}» (Ctrl+Z torna a prima).`);
+    else conflittoCloud(x);
+  }, e => { cloud.errore = spiegaErrore(e); mostraCloud(); });
+}
+// forza = scrive anche se nel cloud c'è una versione nuova fatta altrove (scelta «tieni la mia»)
+async function scriviCloud(forza = false) {
+  if (!fb || !cloud.utente || !cloud.id) return;
+  if (cloud.conflitto && !forza) { mostraCloud(); return; }
+  if (cloud.occupato) { salvaCloudPresto(); return; }
+  const mio = testoProg();
+  if (mio === cloud.base && !forza) return;
+  if (mio.length > LIMITE_CLOUD) { cloud.errore = `progetto troppo grande per il cloud (${Math.round(mio.length / 1024)} kB, massimo 1 MB): salvalo nel file JSON`; mostraCloud(); return; }
+  cloud.occupato = true; mostraCloud();
+  const { fs } = fb, ref = rifCloud(cloud.id), base = cloud.ver, nome = cloud.nome;
+  try {
+    const esito = await fs.runTransaction(fb.db, async tx => {
+      const d = await tx.get(ref), x = d.exists() ? d.data() : null, v = x?.ver || 0;
+      if (!forza && x && v !== base && x.testo !== mio) return { altro: x };
+      tx.set(ref, { nome, testo: mio, ver: v + 1, aggiornato: fs.serverTimestamp(), da: dispositivo() });
+      return { ver: v + 1 };
+    });
+    if (esito.altro) { cloud.occupato = false; conflittoCloud(esito.altro); return; }
+    cloud.ver = esito.ver; cloud.base = mio; cloud.conflitto = false; cloud.ultimo = new Date(); cloud.errore = null;
+    ricordaCloud();
+  } catch (e) { cloud.errore = spiegaErrore(e); }
+  cloud.occupato = false;
+  mostraCloud();
+  if (!cloud.errore && testoProg() !== cloud.base) salvaCloudPresto(); // cambiato mentre salvava
+}
+function salvaCloudPresto() {
+  if (!fb || !cloud.utente || !cloud.id) return;
+  clearTimeout(tCloud);
+  if (testoProg() === cloud.base) { tCloudAttivo = false; return; }
+  tCloudAttivo = true; cloud.ultimo = null; mostraCloud();
+  tCloud = setTimeout(() => { tCloudAttivo = false; scriviCloud(); }, 1500);
+}
+// chiudendo o nascondendo la pagina: il salvataggio in attesa parte subito
+document.addEventListener('visibilitychange', () => { if (document.hidden && tCloudAttivo) { clearTimeout(tCloud); tCloudAttivo = false; scriviCloud(); } });
+window.addEventListener('online', () => { if (cloud.id && cloud.utente && testoProg() !== cloud.base) salvaCloudPresto(); });
+// carica il progetto del cloud tenendo la storia: Ctrl+Z riporta alla versione di prima
+function prendiDaCloud(x, msg) {
+  cloud.ver = x.ver || 0; cloud.base = x.testo; cloud.conflitto = false; cloud.altro = null;
+  if (x.nome) cloud.nome = x.nome;
+  ricordaCloud();
+  S = sistemaStato(JSON.parse(x.testo));
+  if (sel && ((sel.tipo === 'pezzo' && !pezzo(sel.id)) || (sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))))) sel = null;
+  for (const k of Object.keys(cache)) delete cache[k];
+  aggiornaScena(); commit(); disegnaSx(); aggiornaPassi();
+  messaggio(msg); mostraCloud();
+}
+function conflittoCloud(x) { cloud.conflitto = true; cloud.altro = x; mostraCloud(); finestraConflittoCloud(); }
+function finestraConflittoCloud() {
+  document.getElementById('conflittoCloud')?.remove();
+  if (!cloud.conflitto || !cloud.altro) return;
+  const x = cloud.altro, nome = cloud.nome || 'progetto';
+  const quando = x.aggiornato?.toDate ? ` alle ${x.aggiornato.toDate().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : '';
+  const chiudi = () => d.remove();
+  const d = el('div', { id: 'conflittoCloud', class: 'velo' }, el('div', { class: 'finestra' },
+    el('h3', {}, 'Il progetto nel cloud è stato cambiato altrove'),
+    el('p', {}, `«${nome}» è stato salvato nel cloud da un altro computer${x.da ? ` (${x.da})` : ''}${quando} mentre qui c'erano modifiche non ancora salvate. Il salvataggio nel cloud è fermo finché non scegli.`),
+    bottoni(
+      btn('Carica la sua versione', () => { chiudi(); prendiDaCloud(cloud.altro, `Caricata la versione del cloud di «${nome}». Ctrl+Z torna alla tua (e la risalva nel cloud).`); }, { title: 'Le tue modifiche restano nella storia: Ctrl+Z le riporta' }),
+      btn('Tieni la mia (sovrascrive)', async () => { chiudi(); cloud.conflitto = false; await scriviCloud(true); if (!cloud.errore) messaggio(`La tua versione è stata salvata nel cloud in «${nome}».`); }, { class: 'pericolo' }),
+      btn('Scarica una copia della mia', () => scarica(`banco_maiolica_mia_${oggi()}.json`, testoProg(), 'application/json'))),
+    bottoni(btn('Decido dopo', chiudi, { class: 'piccolo' }))));
+  document.body.append(d);
+}
+function mostraCloud() {
+  const b = document.getElementById('statoCloud'); if (!b) return;
+  b.innerHTML = '';
+  if (cloud.conflitto) { b.append(el('button', { class: 'piccolo pericolo', style: 'border-color:#c62828;color:#c62828', title: 'Il progetto nel cloud è stato cambiato altrove: il salvataggio è fermo', onclick: finestraConflittoCloud }, `⚠ «${cloud.nome}» cambiato altrove: scegli`)); return; }
+  if (!cloud.id) return;
+  if (!cloud.pronto || !cloud.utente) { b.append(el('span', { class: 'tenue', title: cloud.errore || 'Premi ☁ Cloud e accedi per riprendere il salvataggio' }, `☁ ${cloud.nome} · ${cloud.errore ? 'non disponibile' : 'accedi'}`)); return; }
+  const ora = cloud.ultimo ? cloud.ultimo.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : null;
+  const t = cloud.errore ? `☁ ${cloud.nome}: errore` : cloud.occupato ? `☁ ${cloud.nome} · salvo…` : `☁ ${cloud.nome}` + (ora ? ` · salvato ${ora}` : testoProg() === cloud.base ? ' · in pari' : ' · da salvare');
+  b.append(el('span', { class: cloud.errore ? 'conflitto' : 'tenue', title: cloud.errore || 'Ogni modifica si salva in questo progetto del cloud' }, t));
+}
+async function accediCloud() {
+  await avviaCloud(); if (!fb) { finestraCloud(); return; }
+  try { await fb.au.signInWithPopup(fb.auth, new fb.au.GoogleAuthProvider()); }
+  catch (e) { messaggio('Accesso non riuscito: ' + spiegaErrore(e)); }
+}
+async function esciCloud() {
+  staccaCloud(); clearTimeout(tCloud); tCloudAttivo = false;
+  try { await fb.au.signOut(fb.auth); } catch (e) { }
+  messaggio('Uscito dal cloud: il progetto resta nel browser (e nel file, se collegato).');
+}
+function scollegaCloud() {
+  staccaCloud(); clearTimeout(tCloud); tCloudAttivo = false;
+  const n = cloud.nome;
+  Object.assign(cloud, { id: null, nome: null, ver: 0, base: null, conflitto: false, altro: null, ultimo: null, errore: null });
+  ricordaCloud(); mostraCloud(); messaggio(`Scollegato da «${n}»: le modifiche non vanno più nel cloud (il progetto nel cloud resta).`);
+}
+async function salvaNelCloudNuovo() {
+  const nome = (prompt('Nome del progetto nel cloud:', cloud.nome || `Maiolica ${oggi()}`) || '').trim();
+  if (!nome) return;
+  commit(); staccaCloud();
+  Object.assign(cloud, { id: fb.fs.doc(fb.fs.collection(fb.db, 'progetti')).id, nome, ver: 0, base: null, conflitto: false, altro: null, ultimo: null, errore: null });
+  await scriviCloud(true);
+  if (cloud.errore) { const err = cloud.errore; scollegaCloud(); messaggio('Non riesco a salvare nel cloud: ' + err); return; }
+  ascoltaCloud(); finestraCloud();
+  messaggio(`Progetto salvato nel cloud come «${nome}»: d'ora in poi ogni modifica si salva lì.`);
+}
+async function apriDalCloud(id) {
+  try {
+    const d = await fb.fs.getDoc(rifCloud(id));
+    if (!d.exists()) { messaggio('Il progetto non c\'è più nel cloud.'); finestraCloud(); return; }
+    const x = d.data();
+    commit(); staccaCloud(); clearTimeout(tCloud); tCloudAttivo = false;
+    cloud.id = id; cloud.ultimo = null; cloud.errore = null;
+    prendiDaCloud(x, `Aperto «${x.nome}» dal cloud: ogni modifica si salva lì (Ctrl+Z torna al progetto di prima).`);
+    ascoltaCloud();
+    document.getElementById('finestraCloud')?.remove();
+  } catch (e) { messaggio('Non riesco ad aprire dal cloud: ' + spiegaErrore(e)); }
+}
+async function finestraCloud() {
+  document.getElementById('finestraCloud')?.remove();
+  const corpo = el('div', {}, el('p', { class: 'tenue' }, 'Carico…'));
+  const chiudi = () => d.remove();
+  const d = el('div', { id: 'finestraCloud', class: 'velo', onclick: e => { if (e.target === d) chiudi(); } }, el('div', { class: 'finestra', style: 'max-width:520px' },
+    el('h3', {}, '☁ Progetti nel cloud'), corpo, bottoni(btn('Chiudi', chiudi, { class: 'piccolo' }))));
+  document.body.append(d);
+  await avviaCloud();
+  const metti = (...x) => corpo.replaceChildren(...x.flat().filter(Boolean));
+  if (!fb) { metti(el('p', { class: 'conflitto' }, cloud.errore || 'Cloud non disponibile.'), el('p', { class: 'tenue' }, 'Il progetto resta comunque nel browser e nel file JSON.')); return; }
+  if (!cloud.utente) {
+    metti(el('p', {}, 'Accedi con il tuo account Google per salvare i progetti nel cloud e riaprirli da un altro computer.'),
+      cloud.id ? el('p', { class: 'tenue' }, `Collegato a «${cloud.nome}»: dopo l'accesso il salvataggio riprende.`) : null,
+      bottoni(btn('Accedi con Google', accediCloud)));
+    return;
+  }
+  const testa = [el('p', { class: 'tenue' }, `Accesso: ${cloud.utente.email} `, btn('Esci', esciCloud, { class: 'piccolo' })),
+    cloud.id ? el('p', {}, `Collegato a «${cloud.nome}»: ogni modifica si salva lì. `, btn('Scollega', () => { scollegaCloud(); finestraCloud(); }, { class: 'piccolo', title: 'Le modifiche non vanno più nel cloud; il progetto nel cloud resta' })) : null,
+    bottoni(btn(cloud.id ? 'Salva una copia come nuovo progetto…' : 'Salva il progetto aperto nel cloud…', salvaNelCloudNuovo))];
+  metti(testa, el('p', { class: 'tenue' }, 'Carico l\'elenco…'));
+  try {
+    const q = await fb.fs.getDocs(fb.fs.query(fb.fs.collection(fb.db, 'progetti'), fb.fs.orderBy('aggiornato', 'desc')));
+    const righe = q.docs.map(doc => {
+      const x = doc.data(), quando = x.aggiornato?.toDate ? x.aggiornato.toDate().toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      const kb = x.testo ? Math.max(1, Math.round(x.testo.length / 1024)) + ' kB' : '';
+      return el('div', { style: 'display:flex;gap:8px;align-items:center;padding:3px 0;border-top:1px solid #eee' },
+        el('div', { style: 'flex:1' }, el('b', {}, x.nome || doc.id), doc.id === cloud.id ? ' (collegato)' : '', el('div', { class: 'tenue' }, [quando, x.da, kb].filter(Boolean).join(' · '))),
+        doc.id === cloud.id ? null : btn('Apri', () => apriDalCloud(doc.id), { class: 'piccolo', title: 'Carica questo progetto e lo collega (Ctrl+Z torna a quello di prima)' }));
+    });
+    metti(testa, righe.length ? el('div', {}, righe) : el('p', { class: 'tenue' }, 'Nel cloud non c\'è ancora nessun progetto.'));
+  } catch (e) { metti(testa, el('p', { class: 'conflitto' }, 'Non riesco a leggere l\'elenco: ' + spiegaErrore(e))); }
+}
+document.getElementById('bCloud').onclick = finestraCloud;
+
 /* ======================= AVVIO ======================= */
 let caricato = null;
 try { const j = localStorage.getItem(CHIAVE); if (j) caricato = sistemaStato(JSON.parse(j)); } catch (e) { caricato = null; }
@@ -2444,11 +2735,14 @@ if (fsOk) idb('get').then(async h => {
   if (fileProg.ok) await riprendiDaFile();
   mostraFile();
 });
+// cloud: si avvia subito solo se un progetto del cloud era collegato (altrimenti al primo clic su ☁ Cloud)
+mostraCloud();
+if (cloud.id) avviaCloud();
 
 (function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
 
 // per le prove dalla console
-window.banco = { aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI };
+window.banco = { fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI };
 </script>
 </body>
 </html>

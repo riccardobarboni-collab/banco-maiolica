@@ -29,14 +29,48 @@ LAVORARE SU PIÙ COMPUTER
    chiede, premi «Ricollega …». Se il file è stato cambiato sull'altro
    computer, chiede se caricarlo.
 
-Attenzione: non tenere il banco aperto sui due computer insieme, vince
-l'ultimo che salva.
+FILE CONDIVISO (DUE PERSONE O DUE COMPUTER)
+Il banco controlla il file collegato ogni 15 secondi, quando torni sulla
+pagina e prima di ogni salvataggio:
+  - se il file è cambiato altrove e tu non hai modifiche da salvare, le
+    modifiche arrivate si caricano da sole (Ctrl+Z torna a prima);
+  - se hai modifiche tue e il file è cambiato, il salvataggio si ferma e
+    compare la finestra «Il file è stato cambiato da un'altra parte»:
+      Carica la sua versione     (Ctrl+Z riporta la tua)
+      Tieni la mia (sovrascrive)
+      Scarica una copia della mia
+      Decido dopo                (in alto resta «⚠ … cambiato altrove: scegli»)
+Non è lavoro in contemporanea: si lavora a turno e si chiude la pagina prima
+di passare la mano. OneDrive ci mette qualche secondo a portare il file.
 
 Con Firefox (o se il browser non lo permette) «Salva» scarica una copia del
 JSON: portala sull'altro computer e aprila con «Apri».
 
 Senza file salvato il progetto resta solo nel browser di quel computer.
 
+
+CLOUD (FIREBASE)
+----------------
+«☁ Cloud» nella barra: accesso con Google e progetti salvati nel cloud
+(progetto Firebase «maiolica», database Firestore a Milano). Solo l'account
+dell'autore può leggere e scrivere (regole in firestore.rules); un altro
+account vede «accesso negato».
+
+  - «Salva il progetto aperto nel cloud…» gli dà un nome e lo collega: da
+    lì ogni modifica si salva anche nel cloud (in alto «☁ nome · salvato …»).
+  - L'elenco della finestra mostra i progetti del cloud: «Apri» carica uno
+    e lo collega (Ctrl+Z torna al progetto di prima).
+  - Le modifiche salvate da un altro computer arrivano da sole; se qui c'erano
+    modifiche non salvate compare la finestra «Il progetto nel cloud è stato
+    cambiato altrove» (come per il file condiviso).
+  - Senza internet si continua a lavorare: si salva nel browser e, appena la
+    rete torna, nel cloud.
+  - Un progetto nel cloud può pesare al massimo 1 MB (ora circa 45 kB).
+
+Il cloud funziona solo dalla pagina online (o da localhost), non dal file
+aperto col doppio clic. Il browser e il file JSON restano il ripiego.
+Per la pagina su GitHub Pages: in Firebase, Authentication > Impostazioni >
+Domini autorizzati deve esserci riccardobarboni-collab.github.io.
 
 LIBRERIA
 --------
