@@ -152,7 +152,7 @@ modelli non cambiano mai.
   (basetta tasti) + 2 di parete + 3/5 di colonnine per lato; 104 è la
   profondità minima per avere almeno 4 viti per modulo.
 
-  Modulo comandi PROT (versione 5): 158 x 104 x 37 (BASE 32). Prese solo
+  Modulo comandi PROT (versione 6): 158 x 104 x 43 (BASE 32). Prese solo
   sul retro, niente staffe: encoder, pot, jack, minijack e accensione si
   fissano col loro dado, gli schermi con 4 viti M2,5 passanti (interasse 27,
   stima). Tutto su un piano solo:
@@ -172,7 +172,9 @@ modelli non cambiano mai.
       Tutti i fori hanno in più 0,4 mm di gioco.
     - Davanti a sinistra la HiFiBerry, sul fondo su 4 colonnine da 10 (unite
       al fondo), RCA verso il davanti (non si dissaldano). È collegata alla
-      Nano da 10 fili saldati, non impilata.
+      Nano da 10 cavetti, non impilata: lato femmina infilato sui dentini
+      della HiFiBerry (sopra il connettore servono 20 mm liberi), altro capo
+      saldato sulla Nano.
     - A destra la scheda pannello: un pezzo di millefori da 67 x 90 (27
       colonne, un taglio solo) su colonnine da 4. Pico 2 in piedi sul bordo
       del retro (colonne 3-10, righe 1-20, micro-USB contro il retro),
@@ -190,9 +192,14 @@ modelli non cambiano mai.
     - Hub USB e chiavetta Wi-Fi fuori dalla scocca, apposta.
     - Viti del fondo: 5 (ai due angoli del retro, davanti a sinistra, al
       centro e a destra).
-    - Nel blocco dei dati, TAGLIO = false tiene la millefori intera anche
-      sotto la HiFiBerry (che sale su distanziali da 10): stesse posizioni,
-      alto 43.
+    - Nel blocco dei dati due costanti cambiano solo le altezze (posizioni
+      x, y uguali); tutte e quattro le combinazioni sono provate, senza urti:
+        TAGLIO = true  (millefori tagliata 67 x 90)   43 coi cavetti, 37 coi
+                                                      fili saldati
+        TAGLIO = false (millefori intera, HiFiBerry   49 coi cavetti, 43 coi
+                        su distanziali da 10)         fili saldati
+      CAVETTI = false = fili saldati anche sulla HiFiBerry. Per ora tutte e
+      due true: si decide con la HiFiBerry in mano.
   Nella scheda «Scocca» c'è il promemoria dei cavi.
 
   Modulo tasti PROT: alto 32 come BASE. Basetta tasti (millefori intera)
@@ -223,6 +230,10 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     spina hub, pettine Nano, distanziali da 8). Un foro che seguiva un pezzo
     con la forma cambiata (le prese della Nano) resta dov'era e non lo segue
     più: il messaggio lo dice.
+  - versione 6 (21/12/2026): sopra il connettore della HiFiBerry i cavetti
+    infilati (20 mm) invece dei fili saldati (3). In un modulo comandi alto
+    37 toccano l'OLED 1 (rossi): per il PROT nuovo, alto 43, «Nuovo» →
+    MAIOLICA PROT.
   Cambia solo la libreria, e un campo cambia solo se era ancora quello di
   prima: quello che hai cambiato tu resta (il messaggio lo elenca). Scocche,
   fori e pezzi non si spostano: in una scocca vecchia la scheda pannello e

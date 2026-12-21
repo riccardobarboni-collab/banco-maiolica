@@ -266,11 +266,11 @@ window.DATI_MAIOLICA = (function () {
     tasti_prot: [['Vite retro sx', 8, 3.5], ['Vite retro dx', 150, 3.5], ['Vite davanti sx', 8, 100.5], ['Vite davanti dx', 150, 100.5]],
   };
 
-  // Modulo comandi, come lo monto (versione 5, 21/12/2026): tutto su un piano solo, alto ALT_PROT (37; 43 con TAGLIO false).
+  // Modulo comandi, come lo monto (versione 5-6, 21/12/2026): tutto su un piano solo, alto ALT_PROT (43; vedi TAGLIO e CAVETTI).
   //  - dietro, da sinistra: Pedale, In, Out, MIDI in, MIDI out, accensione (fori a z ZR_PROT), poi la micro-USB del
   //    Pico pannello e la USB-C della Nano, con la spina contro il retro; nell'angolo la tacca del cavo dell'hub;
   //  - davanti a sinistra la HiFiBerry, sul fondo su 4 colonnine da 10, RCA verso il davanti (non si dissaldano):
-  //    collegata alla Nano da 10 fili saldati, non impilata;
+  //    collegata alla Nano da 10 cavetti (infilati sui dentini della HiFiBerry, saldati sulla Nano), non impilata;
   //  - a destra il pezzo di millefori da 67 x 90 (27 colonne) su colonnine: Pico pannello in piedi sul bordo del
   //    retro, 74HC4051, 6N138, resistenze e pettini; sopra, dietro, la pila dissipatore / CM4 / Nano su distanziali da 8
   //    nei fori del CM4; nell'angolo la spina dell'hub nella USB-A della Nano;
@@ -280,22 +280,24 @@ window.DATI_MAIOLICA = (function () {
   // ---------- PROT v5: pezzi nuovi o corretti in libreria ----------
   // Nano dalla foto quotata Waveshare (55 x 40): USB-C e microSD su un lato corto, USB-A sul lato corto OPPOSTO; pettine al centro.
   // Vista dal lato delle prese, il CM4 sta sotto. La Nano non ha fori di fissaggio: si usano i 4 fori del CM4.
+  // CAVETTI true = i 10 fili si infilano sui dentini della HiFiBerry (20 mm liberi sopra); false = saldati anche lì
+  const CAVETTI = true;
   const nuoviPezzi = {
     nano: { note: 'dalla foto quotata Waveshare: USB-C e microSD su un lato corto, USB-A sul lato corto opposto, fori del pettine a 40 poli al centro; il CM4 si innesta SOTTO. Non ha fori di fissaggio: si usano i 4 del CM4',
       forme: [box(55, 40, 1.6), box(7.5, 9, 3.2, 0, 26.9, 1.6, 'corpo', 'USB-C'), box(12, 12.5, 1.6, 3.5, 2.6, 1.6, 'corpo', 'microSD'),
         box(10, 14.2, 6.4, 45, 1.7, 1.6, 'corpo', 'USB-A'),
         cil(3, 0.5, '-x', 0.5, 31.4, 3.2, 'boccola'), cil(3, 0.5, '+x', 54.5, 8.8, 4.8, 'boccola')] },
     hifi_rca: { note: 'solo per PROT. Dalla foto: connettore a 40 poli lungo un lato da 65; sul lato opposto ingresso 3,5 e RCA, che sporgono circa 9. Alta 2 cm in tutto (scheda tecnica). J4 (ingresso) e P5 (uscita) sono pettini: ci si infilano i cavetti. Posizioni lette dalla foto: da verificare',
-      forme: [box(51, 5, 8.5, 7, 1, 0, 'corpo', 'connettore 40 poli'), box(65, 56, 1.6, 0, 0, 8.5), box(51, 5, 3, 7, 1, 10.1, 'corpo', 'fili saldati'),
+      forme: [box(51, 5, 8.5, 7, 1, 0, 'corpo', 'connettore 40 poli'), box(65, 56, 1.6, 0, 0, 8.5), box(51, 5, CAVETTI ? 20 : 3, 7, 1, 10.1, 'corpo', CAVETTI ? 'cavetti 40 poli' : 'fili saldati'),
         box(12, 14, 6, 6, 45, 10.1, 'corpo', 'ingresso 3,5'), box(10, 20, 10.5, 23, 45, 10.1, 'corpo', 'RCA'), box(10, 20, 10.5, 41, 45, 10.1, 'corpo', 'RCA'),
         box(6, 8, 20, 9, 32.5, 10.1, 'corpo', 'cavetti J4'), box(6, 8, 20, 55, 32.5, 10.1, 'corpo', 'cavetti P5')] },
     usbc: { note: 'non serve per PROT: l\'alimentatore si infila da fuori direttamente nella USB-C della Nano, dal retro. Se la USB-C della Nano non può stare sul retro, prolunga USB 3.1 Gen 2 con i fili CC (es. SYSTEM-S 30 cm piatta da pannello, eBay); molte prolunghe non hanno i fili CC e la Nano resterebbe spenta. Flangia circa 21,5 x 12,5, viti a 28' },
   };
   // ---------- Modulo comandi PROT v5: tutto su un piano solo ----------
-  // TAGLIO true  = dalla millefori si tiene un pezzo di 27 colonne (67 x 90): la HiFiBerry sta sul fondo. Alto 37.
-  // TAGLIO false = millefori intera 150 x 90 anche sotto la HiFiBerry. Stesse posizioni x, y. Alto 43.
+  // TAGLIO true  = dalla millefori si tiene un pezzo di 27 colonne (67 x 90): la HiFiBerry sta sul fondo. Alto 43 coi cavetti, 37 coi fili saldati.
+  // TAGLIO false = millefori intera 150 x 90 anche sotto la HiFiBerry. Stesse posizioni x, y. Alto 49 coi cavetti, 43 coi fili saldati.
   const TAGLIO = true;
-  const ALT_PROT = TAGLIO ? 37 : 43, ZR_PROT = 18, ARIA_PILA = 2;
+  const ALT_PROT = (TAGLIO ? 37 : 43) + (CAVETTI ? 6 : 0), ZR_PROT = 18, ARIA_PILA = 2;
   const zMF = 2 + 4, zSu = zMF + 1.6, BX = 87;            // scheda: sotto e sopra; BX = bordo sinistro del pezzo tagliato (x)
   const zDiss = zSu + ARIA_PILA, zCM4 = zDiss + 6, zNano = zCM4 + 5;
   const zHifiBase = TAGLIO ? 2 : zSu, HX = 14, HY = 31;   // la HiFiBerry sta su distanziali da 10
@@ -311,6 +313,8 @@ window.DATI_MAIOLICA = (function () {
     usbc: (({ note }) => ({ note }))(libreria.find(l => l.id === 'usbc')),
     mf_pannello: (({ nome, note, forme }) => ({ nome, note, forme }))(libreria.find(l => l.id === 'mf_pannello')),
   }));
+  // i campi della versione 5 che la 6 cambia: la HiFiBerry coi fili saldati sopra il connettore (alti 3)
+  const libPrima6 = JSON.parse(JSON.stringify({ hifi_rca: { forme: nuoviPezzi.hifi_rca.forme.map(f => f.nome === 'cavetti 40 poli' ? { ...f, h: 3, nome: 'fili saldati' } : f) } }));
   Object.assign(libreria.find(l => l.id === 'nano'), nuoviPezzi.nano);
   Object.assign(libreria.find(l => l.id === 'hifi_rca'), nuoviPezzi.hifi_rca);
   Object.assign(libreria.find(l => l.id === 'usbc'), nuoviPezzi.usbc);
@@ -340,7 +344,7 @@ window.DATI_MAIOLICA = (function () {
     rett('USB-C Nano', 'retro', 14, 9, 1.5, 122.6, 23.8, { provvisorio: true, segue: 'Nano' }),                       // l'alimentatore
     rett('Tacca cavo hub', 'retro', 6, 6, 1, 138, 4, { provvisorio: true }),                                         // aperta verso il fondo
   ];
-  const PROMEMORIA = 'Cavi (solo promemoria): 10 fili dalla Nano alla HiFiBerry (B4: 5V, 3V3, GND x2, GPIO2/3, GPIO18-21), circa 10 cm, saldati; '
+  const PROMEMORIA = 'Cavi (solo promemoria): 10 fili dalla Nano alla HiFiBerry (B4: 5V, 3V3, GND x2, GPIO2/3, GPIO18-21), circa 10 cm: ' + (CAVETTI ? 'lato femmina sui dentini della HiFiBerry, altro capo saldato sulla Nano; ' : 'saldati ai due capi; ')
     + 'cavetti da OLED, encoder, pot e Aux ai pettini della scheda pannello; Out a P5 e In a J4 della HiFiBerry; Pedale e MIDI alla scheda pannello. '
     + 'USB: alimentatore → USB-C della Nano (retro); hub (fuori) → il suo cavo entra dalla tacca del retro e va nella USB-A della Nano; hub → Pico pannello (micro-USB, retro), modulo tasti, chiavetta Wi-Fi.';
   const dist = (pezzo, nome, z, punti) => punti.map(([x, y], i) => ({ pezzo, x: +(x - 2.5).toFixed(2), y: +(y - 2.5).toFixed(2), z, nome: `${nome} ${i + 1}` }));
@@ -408,10 +412,10 @@ window.DATI_MAIOLICA = (function () {
   // ---------- Progetti pronti (riquadro «Nuovo» e scheda Scocca) ----------
   const progetti = [
     { id: 'base', nome: 'MAIOLICA BASE', scocche: ['comandi', 'tasti'], spiega: 'lo strumento: due moduli coi pezzi al loro posto' },
-    { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo (moduli 158 x 104): modulo comandi basso (alto ' + ALT_PROT + ') con computer e HiFiBerry affiancati, prese solo sul retro, niente staffe; basetta tasti millefori intera; hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
+    { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo (moduli 158 x 104): modulo comandi basso (alto ' + ALT_PROT + ') con computer e HiFiBerry affiancati (10 cavetti), prese solo sul retro, niente staffe; basetta tasti millefori intera; hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
   ];
 
-  return { scocche, libreria, disposizione, sostegni, progetti, libPrima5 };
+  return { scocche, libreria, disposizione, sostegni, progetti, libPrima5, libPrima6 };
 })();
 /* ===================== FINE DEI DATI ===================== */
 </script>
@@ -687,9 +691,10 @@ function vistaPredefinita() {
   return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true };
 }
 
-const VERSIONE = 5; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+const VERSIONE = 6; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
                     // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
-                    // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi)
+                    // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi);
+                    // 6: HiFiBerry coi cavetti infilati sui dentini (20 mm liberi sopra il connettore), comandi PROT alto 43
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -2141,6 +2146,7 @@ function sistemaStato(o) {
   if ((o.versione || 1) < 3) aggiornaVersione3(o);
   if ((o.versione || 1) < 4) aggiornaVersione4(o);
   if ((o.versione || 1) < 5) aggiornaVersione5(o);
+  if ((o.versione || 1) < 6) aggiornaVersione6(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2238,6 +2244,14 @@ function aggiornaVersione5(o) {
   if (parti.length) avvisa(`Libreria versione 5 (modulo comandi PROT basso): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati: `
     + 'la Nano ha le prese su due lati corti opposti, HiFiBerry e scheda pannello hanno forme nuove e in una scocca vecchia possono toccare (rosse).'
     + (staccati.length ? ` Restano dov'erano, ma non seguono più il loro pezzo: ${staccati.join(', ')}.` : '') + ' Per il PROT nuovo: «Nuovo» → MAIOLICA PROT.');
+}
+// versione 6 (21/12/2026): la HiFiBerry ha sopra i cavetti infilati (alti 20) invece dei fili saldati (3).
+// Da un progetto della 4 la 5 porta già la forma nuova; da uno della 5 si cambia solo se era ancora quella.
+function aggiornaVersione6(o) {
+  const { parti } = allineaLibreria(o, window.DATI_MAIOLICA.libPrima6);
+  o.versione = 6;
+  if (parti.length) avvisa(`Libreria versione 6 (cavetti sulla HiFiBerry): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati: `
+    + 'sopra il connettore della HiFiBerry ora ci sono 20 mm di cavetti e in un modulo comandi alto 37 toccano l\'OLED 1 (rossi). Per il PROT nuovo (alto 43): «Nuovo» → MAIOLICA PROT.');
 }
 let avvisoCaricamento = null;
 
