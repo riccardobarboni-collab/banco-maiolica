@@ -80,20 +80,70 @@ PROGETTI PRONTI: MAIOLICA BASE E MAIOLICA PROT
   MAIOLICA BASE  lo strumento: modulo comandi e modulo tasti coi pezzi al
                  loro posto (le cuffie non ci sono più: tolti foro, minijack,
                  rialzo e modulo TDA1308)
-  MAIOLICA PROT  la scocca del prototipo, da stampare per provare i pezzi
-                 veri: come BASE, più
+  MAIOLICA PROT  la scocca del prototipo (fase 0), con tutti i pezzi
+                 comprati dentro e al loro posto, senza urti. BASE non cambia.
+                 In più rispetto a BASE:
                    - 0,4 mm di gioco su tutti i fori (diametro, larghezza,
                      altezza): le stampanti li fanno un po' stretti;
-                   - fondo avvitato: colonnine Ø 7 unite al guscio (foro 2,2
-                     per vite M2,5 autofilettante, alte 28 = fino al fondo) e
-                     fori Ø 2,8 nel fondo che seguono le colonnine. Comandi:
-                     3 viti (angoli davanti e centro del retro: negli angoli
-                     del retro ci sono jack e USB). Tasti: 4 viti agli angoli.
-                 Se cambi l'altezza della scocca, rifai l'altezza delle
-                 colonnine (h = altezza - coperchio - fondo).
+                   - fondo avvitato: colonnine unite al guscio (foro 2,2 per
+                     vite M2,5 autofilettante, alte = altezza - coperchio -
+                     fondo) e fori Ø 2,8 nel fondo che seguono le colonnine.
+
+  Modulo comandi PROT: alto 50 (BASE 32). Perché: sul fondo non stanno
+  affiancati HiFiBerry, Nano, hub e scheda pannello (dietro ci sono i jack
+  profondi 28). Allora i pezzi del retro non hanno rialzi (li tiene il dado
+  o la flangia sulla parete) e stanno in alto, fori a z 31,5:
+    - sotto jack e MIDI c'è la HiFiBerry (colonnine 5 + scheda 12 + 5 mm
+      d'aria per i fili = 24, il fondo dei jack);
+    - sotto accensione e USB c'è l'hub (45 x 45 x 15, stima);
+    - in cima l'accensione arriva a 40,3: + 2 d'aria = 42,3, sotto l'OLED 2
+      che scende 7 dal coperchio = 49,3, arrotondato a 50.
+  Davanti a sinistra la scheda pannello «Millefori pannello 53 x 40» (si
+  taglia da una 150 x 90) su 4 colonnine: Pico 2 pannello sul bordo verso
+  l'hub, 74HC4051, 6N138 nello zoccolo e la zona 15 x 10 per le resistenze
+  MIDI e pedale. Davanti a destra la Nano (ruotata: la USB-A guarda il
+  corridoio libero a sinistra, la USB-C il retro) su 4 colonnine, CM4 e
+  dissipatore sopra.
+  Retro, da sinistra (u = distanza dal bordo sinistro, z = 31,5):
+    Pedale 11, In 25,2, Out 39,4 (Ø 9,5), MIDI in 50,6, MIDI out 60 (Ø 6),
+    USB-C 70,9 (9 x 3,5, provvisorio), Accensione 84,8 (Ø 12),
+    USB 1 100,7 e USB 2 117,1 (13 x 15, provvisori).
+    Tra un foro e l'altro almeno 3 mm di parete, nessun foro a meno di 6 mm
+    dagli spigoli. La chiavetta Wi-Fi sta fuori, infilata in USB 2.
+  La USB-C della Nano non arriva al retro (servirebbe la scocca alta circa
+  55): al banco l'alimentatore va nella Nano; per la scocca chiusa c'è la
+  prolunga USB-C «rimandata» (con i fili CC!) e il foro USB-C provvisorio.
+  Dietro il foro USB-C restano 12 mm tra MIDI out e accensione.
+  Viti del fondo: 3, nei corridoi liberi (centro, destra, retro a destra):
+  a sinistra le schede vanno da parete a parete.
+  Nella scheda «Scocca» c'è il promemoria dei cavi (piattina HiFiBerry,
+  fili dei comandi alla scheda pannello, jack, USB).
+
+  Modulo tasti PROT: alto 32 come BASE. Basetta «125 x 84» (millefori)
+  sotto i 24 pulsanti, il ripiano è più basso di 1,6 e grande quanto la
+  basetta (negli angoli ci sono le viti). Pico tasti su un rialzo di 5,
+  micro-USB verso il retro nel suo foro 12 x 8 (passa la spina del cavo
+  USB-A → micro-USB che va in USB 1), che segue il Pico.
+
 Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
-Un progetto salvato prima del 21/12/2026 si aggiorna da solo all'apertura:
-via le cuffie e fori collegati ai loro pezzi (un messaggio dice quanti).
+In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
+pezzi e i sostegni di MAIOLICA PROT che non ci sono (per nome: scheda
+pannello, Pico, 74HC4051, 6N138, hub, USB 2, chiavetta, basetta tasti...)
+senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua scocca è
+più bassa o il retro è diverso, i pezzi nuovi possono venire rossi: il
+messaggio lo dice. Per avere tutto il nuovo PROT: «Ricomincia» → PROT.
+
+Un progetto salvato prima si aggiorna da solo all'apertura:
+  - prima del 21/12/2026: via le cuffie e fori collegati ai loro pezzi;
+  - versione 3 (21/12/2026): la libreria segue gli acquisti (pot WH148,
+    hub dell'autore, USB-C rimandata, 3 minijack, chiavetta Wi-Fi, cavo
+    USB, scheda pannello, basetta tasti, prese della Nano). Un campo
+    cambia solo se era ancora quello di prima: quello che hai cambiato tu
+    resta (il messaggio lo elenca). Pezzi e fori non si spostano; i pot
+    hanno la forma nuova coi piedini (stessa cima contro il coperchio).
+Stati dei pezzi: ordinato, arrivato, da comprare, da stampare, rimandato,
+non serve. Un pezzo senza forme (il cavo) è solo un promemoria in libreria.
+Le misure con «stima» sono da prendere col calibro.
 
 FORI COLLEGATI AI PEZZI
 -----------------------
@@ -198,6 +248,10 @@ SCHERMO PIENO E MODULI
 stretto, nascosto. «⛶ Pieno» o il tasto F: via tutti e due e ritorno.
 «Moduli»: le caselle mostrano o nascondono il modulo comandi e il modulo
 tasti; «Solo l'attivo» nasconde gli altri, «Tutti» li rimette.
+«Pezzi» (o il tasto P): spenta, restano solo la scocca, i fori e i
+supporti uniti alla scocca (colonnine delle viti e delle schede): per
+guardare la scocca da stampare. Un pezzo messo fuori apposta (la
+chiavetta Wi-Fi) ha la casella «fuori dalla scocca apposta» e non è rosso.
 
 
 PER CHI MODIFICA IL PROGRAMMA

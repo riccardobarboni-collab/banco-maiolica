@@ -95,11 +95,12 @@ window.DATI_MAIOLICA = (function () {
   ];
 
   // ---------- Libreria dei pezzi ----------
-  const box = (l, p, h, x = 0, y = 0, z = 0, ruolo) => ({ tipo: 'scatola', l, p, h, x, y, z, ruolo: ruolo || 'corpo' });
+  const box = (l, p, h, x = 0, y = 0, z = 0, ruolo, nome) => Object.assign({ tipo: 'scatola', l, p, h, x, y, z, ruolo: ruolo || 'corpo' }, nome ? { nome } : {});
   const cil = (d, lung, asse, x, y, z, ruolo) => ({ tipo: 'cilindro', d, lung, asse, x, y, z, ruolo: ruolo || 'corpo' });
   const libreria = [
     { id: 'nano', nome: 'Waveshare CM4-NANO-A', breve: 'Nano', negozio: 'Kubii', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#2f7d4f', appeso: null,
-      note: 'una USB-C, una USB-A', forme: [box(55, 40, 8)] },
+      note: 'una USB-C, una USB-A. Dalla foto Waveshare: USB-C su un lato lungo, vicino all\'angolo sinistro; USB-A sul lato corto destro, vicino all\'altro lato lungo; il CM4 si innesta SOTTO la Nano. Posizione delle prese da verificare sul pezzo vero',
+      forme: [box(55, 40, 8), box(9, 7.5, 3.2, 6, 32.5, 1, 'corpo', 'USB-C'), box(10, 15, 7, 45, 0.5, 1, 'corpo', 'USB-A')] },
     { id: 'cm4', nome: 'Compute Module 4', breve: 'CM4', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#3f9a5a', appeso: null,
       note: 'si impila sulla Nano; pila Nano + CM4 + dissipatore circa 14-15', forme: [box(55, 40, 5)] },
     { id: 'dissipatore', nome: 'Dissipatore CM4', breve: 'Dissipatore', negozio: 'Melopero', qta: 1, stato: 'ordinato', misure: 'venditore', colore: '#9aa3ad', appeso: null,
@@ -114,8 +115,9 @@ window.DATI_MAIOLICA = (function () {
       note: 'fori a 27; finestra visibile circa 30 x 15; appeso al coperchio', forme: [box(35, 35, 5)] },
     { id: 'encoder', nome: 'Encoder 12 mm con pulsante', breve: 'Encoder', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'stima', colore: '#55606b', appeso: 'sotto',
       note: 'appeso al coperchio, foro 7', forme: [box(13, 13, 7), cil(6, 15, '+z', 6.5, 6.5, 7, 'albero')] },
-    { id: 'pot', nome: 'Potenziometro 10 kΩ T18, 16 mm', breve: 'Pot', negozio: '—', qta: 4, stato: 'da comprare', misure: 'stima', colore: '#6b7684', appeso: 'sotto',
-      note: 'appeso al coperchio, foro 7', forme: [cil(16, 10, '+z', 8, 8, 0), cil(6, 15, '+z', 8, 8, 10, 'albero')] },
+    { id: 'pot', nome: 'Potenziometro WH148 B10K, 16 mm', breve: 'Pot', negozio: 'Amazon (RUNCCI-YUN, confezione da 10)', qta: 10, stato: 'da comprare', misure: 'stima', colore: '#6b7684', appeso: 'sotto',
+      note: 'economici, per il prototipo; verificare che i pomelli T18 Melopero entrino; per la serie Alpha RV16AF. Appeso al coperchio, foro 7 (boccola M7); 4 usati',
+      forme: [cil(16, 9, '+z', 8, 8, 0), cil(7, 6.5, '+z', 8, 8, 9, 'boccola'), cil(6, 15, '+z', 8, 8, 9, 'albero'), box(10, 2, 4, 3, 13, -3, 'corpo', 'piedini')] },
     { id: 'pomello', nome: 'Pomello T18', breve: 'Pomello', negozio: 'Melopero', qta: 4, stato: 'ordinato', misure: 'stima', colore: '#eeeeee', appeso: 'sopra',
       note: 'sopra il coperchio; 3 bianchi, 1 rosso', forme: [cil(15, 15, '+z', 7.5, 7.5, 0)] },
     { id: 'pulsante', nome: 'Pulsante 6 x 6 x 7 THT', breve: 'Pulsante', negozio: 'Futura', qta: 30, stato: 'ordinato', misure: 'venditore', colore: '#333333', appeso: null,
@@ -123,19 +125,29 @@ window.DATI_MAIOLICA = (function () {
     { id: 'piastrella', nome: 'Piastrella tasto', breve: 'Piastrella', negozio: 'da stampare', qta: 24, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
       note: 'perno Ø 4', forme: [box(15, 15, 5), cil(4, 3, '-z', 7.5, 7.5, 0, 'albero')] },
     { id: 'millefori', nome: 'Millefori 150 x 90', breve: 'Millefori', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'venditore', colore: '#c8a35a', appeso: null,
-      note: 'da tagliare (basetta tasti 125 x 84)', forme: [box(150, 90, 1.6)] },
+      note: 'da tagliare: una per la basetta dei tasti (125 x 84), una per la scheda pannello (53 x 40)', forme: [box(150, 90, 1.6)] },
+    { id: 'mf_pannello', nome: 'Millefori pannello 53 x 40', breve: 'Scheda pannello', negozio: 'Futura', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#c8a35a', appeso: null,
+      note: 'scheda pannello (fase 0), tagliata da una Millefori 150 x 90: Pico 2 pannello, breakout 74HC4051, 6N138 nello zoccolo; la zona chiara 15 x 10 è per le resistenze MIDI e pedale',
+      forme: [box(53, 40, 1.6), box(15, 10, 0.4, 36, 28, 1.6, 'albero', 'resistenze MIDI e pedale')] },
+    { id: 'mf_tasti', nome: 'Basetta tasti 125 x 84 (millefori)', breve: 'Basetta tasti', negozio: 'Futura', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#c8a35a', appeso: null,
+      note: 'tagliata da una Millefori 150 x 90: i 24 pulsanti saldati sopra, sotto il coperchio dei tasti', forme: [box(125, 84, 1.6)] },
     { id: 'jack635', nome: 'Jack 6,35 stereo Neutrik NR-J6HF', breve: 'Jack', negozio: 'reichelt', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#3a3a3a', appeso: null,
       note: 'Pedale, In, Out', forme: [box(14, 28, 15), cil(9.5, 10, '-y', 7, 0, 7.5, 'boccola')] },
-    { id: 'minijack', nome: 'Minijack 3,5 da pannello', breve: 'Minijack', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'stima', colore: '#505050', appeso: null,
-      note: 'MIDI in, MIDI out', forme: [box(8, 14, 10), cil(6, 7, '-y', 4, 0, 5, 'boccola')] },
+    { id: 'minijack', nome: 'Minijack 3,5 da pannello', breve: 'Minijack', negozio: 'Futura', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#505050', appeso: null,
+      note: 'MIDI in, MIDI out + 1 di scorta (cuffie tolte il 21/12)', forme: [box(8, 14, 10), cil(6, 7, '-y', 4, 0, 5, 'boccola')] },
     { id: 'accensione', nome: 'Pulsante di accensione 12 mm', breve: 'Accensione', negozio: 'Futura', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#8c8c8c', appeso: null,
       note: '', forme: [box(17.6, 14, 17.6), cil(12, 8, '-y', 8.8, 0, 8.8, 'boccola')] },
     { id: 'usba', nome: 'Prolunga USB-A da pannello 25 cm', breve: 'USB-A', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'stima', colore: '#1e5aa8', appeso: null,
-      note: 'USB 1, USB 2; flangia da misurare', forme: [box(13, 18, 15)] },
-    { id: 'usbc', nome: 'Prolunga USB-C da pannello (Delock 87824)', breve: 'USB-C', negozio: '—', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#1e5aa8', appeso: null,
-      note: 'va nella USB-C della Nano; flangia circa 21,5 x 12,5, viti a 28', forme: [box(21.5, 15, 12.5)] },
-    { id: 'hub', nome: 'Hub USB FE1.1s', breve: 'Hub USB', negozio: '—', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#3b6e8f', appeso: null,
-      note: '', forme: [box(30, 20, 5)] },
+      note: 'USB 1 e USB 2: due prolunghe separate, ognuna col suo foro; flangia da misurare', forme: [box(13, 18, 15)] },
+    { id: 'usbc', nome: 'Prolunga USB-C da pannello (Delock 87824)', breve: 'USB-C', negozio: '—', qta: 1, stato: 'rimandato', misure: 'stima', colore: '#1e5aa8', appeso: null,
+      note: 'al banco l\'alimentatore va direttamente nella USB-C della Nano. Se la USB-C della Nano non può stare sul retro, prolunga USB 3.1 Gen 2 con i fili CC (es. SYSTEM-S 30 cm piatta da pannello, eBay); molte prolunghe non hanno i fili CC e la Nano resterebbe spenta. Flangia circa 21,5 x 12,5, viti a 28', forme: [box(21.5, 15, 12.5)] },
+    { id: 'hub', nome: 'Hub USB 2.0 dell\'autore', breve: 'Hub USB', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#3b6e8f', appeso: null,
+      note: 'misure da prendere (stima 45 x 45 x 15); ingresso con il suo cavo USB-A, 4 uscite USB-A. Per la scocca definitiva servirà un hub piccolo da montare dentro; nel prototipo si può aprire il guscio dell\'hub', forme: [box(45, 45, 15)] },
+    { id: 'wifi', nome: 'Chiavetta Wi-Fi VU+ VUWL150 (RT5370)', breve: 'Wi-Fi', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#2a2a2a', appeso: null,
+      note: 'fuori dalla scocca: infilata in USB 2 dal retro (serve a vedere quanto sporge); misure stima 20 x 50 x 8 con la spina USB-A',
+      forme: [box(20, 38, 8), box(12, 12, 4.5, 4, 38, 1.75, 'boccola', 'spina USB-A')] },
+    { id: 'cavo_usb', nome: 'Cavo USB-A → micro-USB (dell\'autore)', breve: 'Cavo USB', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#555555', appeso: null,
+      note: 'solo promemoria, niente forma: collega il modulo tasti (Pico) a USB 1', forme: [] },
     { id: 'mux', nome: 'Breakout 74HC4051 SparkFun', breve: '74HC4051', negozio: 'Melopero', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#c0392b', appeso: null,
       note: '', forme: [box(20, 18, 3)] },
     { id: 'opto', nome: '6N138 + zoccolo 8 poli', breve: '6N138', negozio: 'reichelt', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#222222', appeso: null,
@@ -212,32 +224,95 @@ window.DATI_MAIOLICA = (function () {
   };
 
   // ---------- MAIOLICA PROT: la scocca del prototipo (prima stampa per provare i pezzi veri) ----------
-  // Stessi moduli, fori e disposizione di MAIOLICA BASE, più:
+  // Copia di MAIOLICA BASE con disposizione e sostegni suoi (BASE non cambia), più:
   //  - GIOCO di stampa sui fori (le stampanti fanno i fori un po' stretti): + 0,4 mm su diametro, larghezza e altezza;
-  //    i fori restano collegati ai loro pezzi;
   //  - viti del fondo: colonnine stampate unite al guscio (foro 2,2 per vite M2,5 autofilettante) e fori passanti
-  //    nel fondo (Ø 2,8) che seguono le colonnine. Comandi: 3 viti (i due angoli davanti e una al centro del retro,
-  //    perché negli angoli del retro ci sono jack e USB); tasti: 4 viti agli angoli.
-  const GIOCO = 0.4, VITE_FONDO = 2.8;
-  const colonnaVite = (nome, x, y) => ({ tipo: 'colonnina', pos: [x, y], nome, attacco: 'coperchio', unito: true, param: { d: 7, foro: 2.2, h: 28 } });
+  //    nel fondo (Ø 2,8) che seguono le colonnine; altezza della colonna = alt - coperchio - fondo;
+  //  - modulo comandi alto ALT_PROT con tutti i pezzi del prototipo dentro (scheda pannello, hub, USB 1 e USB 2).
+  //    Perché 50: il fondo non basta per HiFiBerry, Nano, hub e scheda pannello affiancati (con i jack profondi 28 dietro).
+  //    I pezzi del retro non hanno rialzi (li tiene il dado sulla parete) e stanno più in alto: sotto i jack c'è la
+  //    HiFiBerry (colonnine 5 + scheda 12 + 5 mm d'aria per i fili = 24, il fondo dei jack), sotto accensione e USB
+  //    c'è l'hub. In cima l'accensione (17,6) arriva a 40,3: + 2 d'aria = 42,3 sotto l'OLED 2 (7 sotto il coperchio)
+  //    = 49,3, arrotondato a 50. Davanti: Nano (con la spina USB-A verso sinistra e la USB-C verso il retro) e scheda pannello.
+  //  - modulo tasti alto come BASE: basetta millefori 125 x 84 sotto i pulsanti, ripiano più basso di 1,6;
+  //    Pico tasti su un rialzo, con la micro-USB nel suo foro del retro.
+  const GIOCO = 0.4, VITE_FONDO = 2.8, ALT_PROT = 50, ZR_PROT = 31.5;
+  const colonnaVite = (nome, x, y, h, d = 7) => ({ tipo: 'colonnina', pos: [x, y], nome, attacco: 'coperchio', unito: true, param: { d, foro: 2.2, h } });
   const viti = {
-    comandi: [['Vite davanti sx', 5, 95], ['Vite davanti dx', 125, 95], ['Vite retro', 58, 5]],
-    tasti: [['Vite retro sx', 5, 5], ['Vite retro dx', 124, 5], ['Vite davanti sx', 5, 95], ['Vite davanti dx', 124, 95]],
+    // comandi: a sinistra ci sono HiFiBerry e scheda pannello da parete a parete, le viti stanno nei corridoi liberi
+    comandi_prot: [['Vite centro', 64, 63], ['Vite destra', 125.5, 52], ['Vite retro dx', 126.7, 5.5, 6]],
+    // tasti: agli angoli, al filo della basetta (y 8..92)
+    tasti_prot: [['Vite retro sx', 5, 4.5], ['Vite retro dx', 124, 4.5], ['Vite davanti sx', 5, 95.5], ['Vite davanti dx', 124, 95.5]],
   };
+  // retro del modulo comandi PROT, da sinistra: tra i fori (col gioco) almeno 3 mm di parete, nessun foro a meno di 6 mm dagli spigoli
+  const retroProt = [
+    cerchio('Pedale', 'retro', 9.5, 11, ZR_PROT), cerchio('In', 'retro', 9.5, 25.2, ZR_PROT), cerchio('Out', 'retro', 9.5, 39.4, ZR_PROT),
+    cerchio('MIDI in', 'retro', 6, 50.6, ZR_PROT), cerchio('MIDI out', 'retro', 6, 60, ZR_PROT),
+    rett('USB-C', 'retro', 9, 3.5, 1.5, 70.9, ZR_PROT, { provvisorio: true }), // per la prolunga USB-C (rimandata): la USB-C della Nano non arriva al retro
+    cerchio('Accensione', 'retro', 12, 84.8, ZR_PROT),
+    rett('USB 1', 'retro', 13, 15, 1, 100.7, ZR_PROT, { provvisorio: true }), // prolunga USB-A da pannello: flangia da misurare
+    rett('USB 2', 'retro', 13, 15, 1, 117.1, ZR_PROT, { provvisorio: true }),
+  ];
+  const mf = { x: 2, y: 58, z: 7 }; // scheda pannello: su 4 colonnine da 5
+  disposizione.comandi_prot = [
+    ...disposizione.comandi.filter(v => !['HiFiBerry', 'Nano', 'CM4', 'Dissipatore'].includes(v.nome))
+      .map(v => v.dietroForo === 'USB 1 / USB 2' ? Object.assign({}, v, { dietroForo: 'USB 1' }) : v),
+    { pezzo: 'usba', dietroForo: 'USB 2', nome: 'USB 2' },
+    // schede su colonnine (5 mm): x, y = angolo verso retro e sinistra, z = sotto della scheda
+    { pezzo: 'hifiberry', x: 2, y: 2, z: 7, nome: 'HiFiBerry' },
+    { pezzo: 'nano', x: 73, y: 58, z: 7, rz: 180, nome: 'Nano' }, // ruotata: USB-A a sinistra (verso il corridoio), USB-C verso il retro
+    { pezzo: 'cm4', sopra: 'Nano', nome: 'CM4' },
+    { pezzo: 'dissipatore', sopra: 'CM4', nome: 'Dissipatore' },
+    { pezzo: 'hub', x: 68, y: 2, z: 2, nome: 'Hub USB' }, // sotto accensione e USB, vicino alla USB-A della Nano e alle prolunghe
+    { pezzo: 'mf_pannello', x: mf.x, y: mf.y, z: mf.z, nome: 'Scheda pannello' },
+    { pezzo: 'pico_p', x: mf.x + 1, y: mf.y + 0.5, z: mf.z + 1.6, nome: 'Pico pannello' }, // sul bordo verso l'hub
+    { pezzo: 'mux', x: mf.x + 1, y: mf.y + 21.5, z: mf.z + 1.6, nome: '74HC4051' },
+    { pezzo: 'opto', x: mf.x + 24, y: mf.y + 23, z: mf.z + 1.6, nome: '6N138' },
+    // chiavetta Wi-Fi fuori dalla scocca, infilata in USB 2 dal retro (la spina entra nel foro)
+    { pezzo: 'wifi', x: 117.1 - 10, y: -50, z: ZR_PROT - 4, fuori: true, nome: 'Chiavetta Wi-Fi' },
+  ];
+  sostegni.comandi_prot = [
+    // niente rialzi sotto i pezzi del retro: sotto ci sono HiFiBerry e hub; li tiene il dado (o le viti della flangia) sulla parete
+    ...sostegni.comandi.filter(v => v.tipo !== 'blocco'),
+    { tipo: 'colonnine', sotto: 'HiFiBerry', nome: 'Colonnina HiFiBerry', unito: true, param: { d: 6, foro: 2.2 } },
+    { tipo: 'colonnine', sotto: 'Nano', nome: 'Colonnina Nano', unito: true, param: { d: 6, foro: 2.2 } },
+    { tipo: 'colonnine', sotto: 'Scheda pannello', nome: 'Colonnina scheda pannello', unito: true, param: { d: 6, foro: 2.2 } },
+  ];
+  // tasti: la basetta (125 x 84) sotto i pulsanti, il ripiano sotto la basetta; il Pico su un rialzo di 5 col foro della micro-USB
+  disposizione.tasti_prot = [
+    ...disposizione.tasti.filter(v => v.nome !== 'Pico tasti'),
+    { pezzo: 'pico_t', x: 54, y: 2, z: 7, rz: 90, nome: 'Pico tasti' },
+    { pezzo: 'mf_tasti', x: 2, y: 8, z: 21.4, nome: 'Basetta tasti' },
+  ];
+  sostegni.tasti_prot = [
+    { tipo: 'ripiano', sotto: 'Basetta tasti', nome: 'Ripiano tasti', margine: 0, param: { gambe: 4 } }, // grande quanto la basetta: negli angoli ci sono le viti
+    { tipo: 'blocco', sotto: 'Pico tasti', nome: 'Rialzo Pico tasti' },
+  ];
   for (const base of ['comandi', 'tasti']) {
     const s = JSON.parse(JSON.stringify(scocche.find(x => x.id === base)));
     s.id = base + '_prot'; s.nome = 'Prot ' + s.nome;
+    if (base === 'comandi') {
+      s.guscio.alt = ALT_PROT;
+      s.fori = [...s.fori.filter(f => f.faccia !== 'retro'), ...JSON.parse(JSON.stringify(retroProt))];
+      s.promemoria = 'Cavi (solo promemoria): piattina HiFiBerry con i fili B4 saldati (5V, 3V3, GND x2, GPIO2/3, GPIO18-21); '
+        + 'fili da OLED, encoder, pot e Aux alla scheda pannello; fili dei jack (Pedale, In, Out) e dei minijack MIDI. '
+        + 'USB: Nano (USB-A) → hub; hub → Pico pannello, USB 1 (modulo tasti, cavo USB-A → micro-USB), USB 2 (chiavetta Wi-Fi); la quarta porta resta libera. '
+        + 'Almeno 5 mm d\'aria sopra le schede dove passano i fili.';
+    } else {
+      const f = s.fori.find(x => x.nome === 'Micro-USB Pico');
+      Object.assign(f, { larg: 12, alt: 8, raggio: 1.5, segue: 'Pico tasti' }); // passa la spina del cavo (stima), segue il Pico
+    }
     for (const f of s.fori) if (f.forma === 'cerchio') f.d = +(f.d + GIOCO).toFixed(2); else { f.larg = +(f.larg + GIOCO).toFixed(2); f.alt = +(f.alt + GIOCO).toFixed(2); }
-    for (const [n, x, y] of viti[base]) s.fori.push(cerchio(n, 'fondo', VITE_FONDO, x, y, { segue: 'Colonna ' + n }));
+    const h = s.guscio.alt - s.guscio.coperchio - s.fondo.spess;
+    for (const [n, x, y] of viti[s.id]) s.fori.push(cerchio(n, 'fondo', VITE_FONDO, x, y, { segue: 'Colonna ' + n }));
     scocche.push(s);
-    disposizione[s.id] = disposizione[base];
-    sostegni[s.id] = [...sostegni[base], ...viti[base].map(([n, x, y]) => colonnaVite('Colonna ' + n, x, y))];
+    sostegni[s.id].push(...viti[s.id].map(([n, x, y, d]) => colonnaVite('Colonna ' + n, x, y, h, d)));
   }
 
   // ---------- Progetti pronti (bottone «Ricomincia» e scheda Scocca) ----------
   const progetti = [
     { id: 'base', nome: 'MAIOLICA BASE', scocche: ['comandi', 'tasti'], spiega: 'lo strumento: due moduli coi pezzi al loro posto' },
-    { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca per il prototipo: come BASE, fori con 0,4 mm di gioco, fondo avvitato a colonnine' },
+    { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca per il prototipo con tutti i pezzi della fase 0: comandi alto 50 (scheda pannello, hub, USB 1 e 2, chiavetta Wi-Fi), basetta sotto i tasti, fori con 0,4 mm di gioco, fondo avvitato a colonnine' },
   ];
 
   return { scocche, libreria, disposizione, sostegni, progetti };
@@ -377,7 +452,7 @@ window.DATI_MAIOLICA = (function () {
     <div id="quotaInfo"></div>
     <div id="stato"><div id="messaggio"></div>
       <div id="aiuto">Clic: seleziona · trascina un foro per spostarlo · frecce 0,1 mm (Maiusc: passo griglia) · PagSu/PagGiù: z<br>
-        T sposta / R ruota (Maiusc: rotazione libera) · F pannelli sì/no · Canc elimina · Ctrl+Z / Ctrl+Y · Esc deseleziona</div>
+        T sposta / R ruota (Maiusc: rotazione libera) · F pannelli sì/no · P pezzi sì/no · Canc elimina · Ctrl+Z / Ctrl+Y · Esc deseleziona</div>
     </div>
   </main>
   <aside id="dx"><div id="selezione"></div></aside>
@@ -409,7 +484,7 @@ const SPIEGA_FACCIA = {
   sinistra: 'u = y (dal retro), v = z (altezza dal fondo)', destra: 'u = y (dal retro), v = z (altezza dal fondo)',
 };
 const ASSI = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+y': [0, 1, 0], '-y': [0, -1, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] };
-const STATI = ['ordinato', 'arrivato', 'da comprare', 'da stampare'];
+const STATI = ['ordinato', 'arrivato', 'da comprare', 'da stampare', 'rimandato', 'non serve'];
 const MISURE = { stima: 'stima', venditore: 'dati del venditore', calibro: 'misurate col calibro' };
 
 /* ----- supporti stampati: fanno parte del fondo o del guscio e finiscono nello STL -----
@@ -471,6 +546,9 @@ const eSupporto = p => !!p.sup;
 // livello «Sostegni»: pezzo stampato a parte che poggia sul fondo; gli altri supporti sono uniti al fondo o al guscio
 const COLORE_UNITO = '#a9a397';
 const inSostegni = p => !!p.sup && p.livello === 'sostegni';
+// «Pezzi» spento: restano solo scocca, fori e supporti uniti alla scocca (che ne fanno parte)
+const parteScocca = p => !!p.sup && !inSostegni(p);
+const pezzoVisibile = p => parteScocca(p) || (S.vista.pezzi !== false && !(inSostegni(p) && S.vista.sostegni === false));
 const dove = p => inSostegni(p) ? 'sostegni' : p.appeso === 'sotto' ? 'guscio' : 'fondo';
 const appesoCoperchio = p => p.appeso === 'sotto' || p.appeso === 'sopra';
 
@@ -509,7 +587,7 @@ function vistaPredefinita() {
   return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true };
 }
 
-const VERSIONE = 2; // 2: fori collegati ai pezzi, niente cuffie, texture
+const VERSIONE = 3; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo
 function statoIniziale(idProgetto = 'base') {
   const D = window.DATI_MAIOLICA;
   const pr = D.progetti.find(x => x.id === idProgetto) || D.progetti[0];
@@ -543,6 +621,7 @@ function piazza(s, voce) {
   if (!L) { console.warn('pezzo sconosciuto', voce.pezzo); return; }
   const p = { id: uid(), lib: L.id, scocca: s.id, etichetta: voce.nome || null, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: voce.rz || 0,
     appeso: voce.appeso !== undefined ? voce.appeso : L.appeso, scost: voce.scostamento || 0, sopra: null, bloccato: false };
+  if (voce.fuori) p.fuori = true;
   S.pezzi.push(p);
   const fNome = voce.sottoForo || voce.sopraForo || voce.dietroForo;
   const f = fNome ? s.fori.find(x => x.nome === fNome) : null;
@@ -584,6 +663,16 @@ function sostegniBase(s, idPreset) {
     }
     const nomi = [].concat(v.sotto);
     const qs = nomi.map(nm => pezziDi(s).find(x => x.etichetta === nm)).filter(Boolean);
+    if (v.tipo === 'colonnine' && qs.length) { // 4 colonnine sotto la scheda, a «m» mm dai bordi (stima 3,5 come le schede Raspberry)
+      const g = geoPezzo(qs[0]), m = v.margine ?? 3.5, k = ['retro sx', 'retro dx', 'davanti sx', 'davanti dx'];
+      if (g.cmin.z - pavimento(s) < 1) continue; // la scheda appoggia sul fondo (progetto vecchio): niente colonnine sotto
+      [[g.cmin.x + m, g.cmin.y + m], [g.cmax.x - m, g.cmin.y + m], [g.cmin.x + m, g.cmax.y - m], [g.cmax.x - m, g.cmax.y - m]].forEach(([x, y], i) => {
+        const nome = v.nome + ' ' + k[i]; if (pezziDi(s).some(q => q.etichetta === nome)) return;
+        const r = nuovoSupporto('colonnina', s, 'fondo'); r.etichetta = nome; Object.assign(r.sup, v.param || {});
+        r.regge = qs[0].id; if (v.unito) r.livello = null; centraSu(r, x, y); n++;
+      });
+      continue;
+    }
     if (!qs.length) continue;
     const gs = qs.map(geoPezzo), [mX, m] = [].concat(v.margine || 0, v.margine || 0); // margine: un numero o [x, y]
     const mn = new V(Math.min(...gs.map(g => g.cmin.x)) - mX, Math.min(...gs.map(g => g.cmin.y)) - m, 0);
@@ -786,6 +875,7 @@ function spazioPezzo(p, s = scocca(p.scocca)) {
   return { min: new V(0, 0, I.min.z), max: new V(s.guscio.larg, s.guscio.prof, I.max.z) };
 }
 function tieniDentro(p) {
+  if (p.fuori) return;
   const s = scocca(p.scocca); const g = geoPezzo(p); const I = spazioPezzo(p, s); const d = new V();
   for (const ax of ['x', 'y', 'z']) {
     if (ax === 'z' && p.appeso) continue;
@@ -868,6 +958,7 @@ function conflitti(s) {
   const lst = pezziDi(s).map(p => ({ p, g: geoPezzo(p) }));
   const I = interno(s), e = 0.01, out = [];
   for (const { p, g } of lst) {
+    if (p.fuori) continue; // messo fuori apposta (chiavetta nella USB, pezzo che non entra)
     const I = spazioPezzo(p, s);
     const fxy = g.cmin.x < I.min.x - e || g.cmin.y < I.min.y - e || g.cmax.x > I.max.x + e || g.cmax.y > I.max.y + e;
     const fz = p.appeso !== 'sopra' && (g.cmin.z < I.min.z - e || g.cmax.z > I.max.z + e);
@@ -1421,7 +1512,7 @@ function applicaVista() {
   matSpigoli.opacity = trasp ? Math.min(0.9, vs.opacita + 0.4) : 0.8;
   for (const [id, v] of Object.entries(viste)) {
     v.gr.visible = !(vs.nascoste || []).includes(id);
-    for (const [pid, o] of v.oggetti) { const p = pezzo(pid); if (p && inSostegni(p)) o.visible = vs.sostegni !== false; }
+    for (const [pid, o] of v.oggetti) { const p = pezzo(pid); if (p) o.visible = pezzoVisibile(p); }
     v.meshGuscio.visible = vs.guscio !== 'nascosto';
     v.meshGuscio.castShadow = !trasp;
     v.spigoliGuscio.visible = vs.guscio !== 'nascosto';
@@ -1712,6 +1803,7 @@ canvas.addEventListener('drop', e => {
   else aggiungiPezzo(L, s, punto, base);
 });
 function aggiungiPezzo(L, s, punto = null, base = null) {
+  if (!L.forme.length) { messaggio(`«${L.nome}» è solo un promemoria in libreria: non ha una forma da sistemare.`); return null; }
   const p = { id: uid(), lib: L.id, scocca: s.id, etichetta: null, x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, appeso: L.appeso || null, scost: 0, sopra: null, bloccato: false };
   S.pezzi.push(p);
   const I = interno(s);
@@ -1808,6 +1900,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 't' || e.key === 'T') { impostaModoGizmo('translate'); return; }
   if (e.key === 'r' || e.key === 'R') { impostaModoGizmo('rotate'); return; }
   if (e.key === 'f' || e.key === 'F') { pannelli.pieno(); return; }
+  if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) { mostraPezzi(S.vista.pezzi === false); return; }
   if (!sel) return;
   const passo = e.shiftKey ? S.vista.passo : 0.1;
   const freccia = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, -1, 0], ArrowDown: [0, 1, 0], PageUp: [0, 0, 1], PageDown: [0, 0, -1] }[e.key];
@@ -1878,6 +1971,7 @@ function sistemaStato(o) {
   o.pezzi = o.pezzi.filter(p => (p.sup ? SUPPORTI[p.sup.tipo] : o.libreria.some(l => l.id === p.lib)) && o.scocche.some(s => s.id === p.scocca));
   if (!o.scocche.some(s => s.id === o.vista.attiva)) o.vista.attiva = o.scocche[0]?.id;
   if ((o.versione || 1) < 2) aggiornaVersione2(o);
+  if ((o.versione || 1) < 3) aggiornaVersione3(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -1892,8 +1986,44 @@ function aggiornaVersione2(o) {
   const prima = S; S = o;
   let n = 0, m = 0;
   try { for (const s of o.scocche) { const [a, b] = collegaFori(s); n += a; m += b; } } finally { S = prima; }
-  o.versione = VERSIONE;
+  o.versione = 2;
   avvisoCaricamento = `Progetto aggiornato: tolte le cuffie (${via.size} pezzi e il foro), ${n} fori collegati ai pezzi che li forano` + (m ? `, ${m} pomelli / piastrelle seguono il loro foro.` : '.');
+}
+// versione 3 (21/12/2026): la libreria segue gli acquisti. Si cambia un campo solo se è ancora com'era nella
+// versione 2 (quello che l'autore ha cambiato a mano resta); i pezzi nuovi si aggiungono. Pezzi e fori non si toccano.
+const LIB_V2 = {
+  nano: { note: 'una USB-C, una USB-A', forme: [{ tipo: 'scatola', l: 55, p: 40, h: 8, x: 0, y: 0, z: 0, ruolo: 'corpo' }] },
+  pot: { nome: 'Potenziometro 10 kΩ T18, 16 mm', negozio: '—', qta: 4, note: 'appeso al coperchio, foro 7',
+    forme: [{ tipo: 'cilindro', d: 16, lung: 10, asse: '+z', x: 8, y: 8, z: 0, ruolo: 'corpo' }, { tipo: 'cilindro', d: 6, lung: 15, asse: '+z', x: 8, y: 8, z: 10, ruolo: 'albero' }] },
+  minijack: { qta: 2, note: 'MIDI in, MIDI out' },
+  usba: { note: 'USB 1, USB 2; flangia da misurare' },
+  usbc: { stato: 'da comprare', note: 'va nella USB-C della Nano; flangia circa 21,5 x 12,5, viti a 28' },
+  hub: { nome: 'Hub USB FE1.1s', negozio: '—', stato: 'da comprare', note: '', forme: [{ tipo: 'scatola', l: 30, p: 20, h: 5, x: 0, y: 0, z: 0, ruolo: 'corpo' }] },
+  millefori: { note: 'da tagliare (basetta tasti 125 x 84)' },
+};
+const firmaCampo = v => JSON.stringify(Array.isArray(v) ? v.map(f => ['tipo', 'l', 'p', 'h', 'd', 'lung', 'asse', 'x', 'y', 'z', 'ruolo'].map(k => f[k] ?? null)) : v);
+function aggiornaVersione3(o) {
+  const D = window.DATI_MAIOLICA, cambiati = [], nuovi = [], tuoi = [];
+  for (const [id, vecchio] of Object.entries(LIB_V2)) {
+    const L = o.libreria.find(l => l.id === id), N = D.libreria.find(l => l.id === id);
+    if (!L || !N) continue;
+    let c = false;
+    for (const k of Object.keys(vecchio)) {
+      if (firmaCampo(L[k]) === firmaCampo(vecchio[k])) { if (firmaCampo(L[k]) !== firmaCampo(N[k])) { L[k] = clona(N[k]); c = true; } }
+      else if (firmaCampo(L[k]) !== firmaCampo(N[k])) tuoi.push(`${L.nome}: ${k}`);
+    }
+    if (c) cambiati.push(L.breve || L.nome);
+  }
+  for (const N of D.libreria) if (!o.libreria.some(l => l.id === N.id)) {
+    const i = D.libreria.indexOf(N), dopo = D.libreria[i - 1], j = dopo ? o.libreria.findIndex(l => l.id === dopo.id) : -1;
+    o.libreria.splice(j < 0 ? o.libreria.length : j + 1, 0, sistemaLib(clona(N))); nuovi.push(N.breve || N.nome);
+  }
+  o.versione = VERSIONE;
+  const parti = [];
+  if (cambiati.length) parti.push(`aggiornati ${cambiati.join(', ')}`);
+  if (nuovi.length) parti.push(`nuovi ${nuovi.join(', ')}`);
+  if (tuoi.length) parti.push(`lasciati come li avevi cambiati tu: ${tuoi.join('; ')}`);
+  if (parti.length) avvisoCaricamento = (avvisoCaricamento ? avvisoCaricamento + ' ' : '') + `Libreria allineata agli acquisti del 21/12: ${parti.join('; ')}. Pezzi e fori non sono stati spostati` + (cambiati.includes('Pot') ? ' (i Pot hanno la forma del WH148: la cima resta contro il coperchio, i piedini scendono di 3 mm).' : '.');
 }
 let avvisoCaricamento = null;
 
@@ -2066,6 +2196,9 @@ function pannelloScocca() {
     bottoni(btn('+ Nuova', nuovaScocca), btn('Duplica', duplica), btn('Togli', togli, { class: 'pericolo' })),
     window.DATI_MAIOLICA.progetti.map(pr => el('div', { class: 'tenue' }, `Aggiungi da ${pr.nome}: `,
       pr.scocche.map(id => [btn(window.DATI_MAIOLICA.scocche.find(x => x.id === id).nome.replace(/^Prot /, ''), () => preset(id), { class: 'piccolo' }), ' ']))),
+    s.promemoria ? el('div', { class: 'tenue', style: 'margin:6px 0;padding:6px;border-left:3px solid var(--giallo)' }, s.promemoria) : null,
+    /_prot$/.test(idPreset) ? bottoni(btn('Aggiungi a PROT i pezzi che mancano', () => aggiungiMancanti(s, idPreset),
+      { title: 'Mette i pezzi, i fori e i sostegni di MAIOLICA PROT che in questo modulo non ci sono (per nome). Quelli già sistemati non si toccano. Ctrl+Z annulla' })) : null,
     (window.DATI_MAIOLICA.sostegni || {})[idPreset] ? bottoni(btn('+ Sostegni di base', () => {
       const n = sostegniBase(s, idPreset);
       aggiornaScena(); commit(); disegnaSx();
@@ -2264,7 +2397,7 @@ function cartaLib(L, s) {
     vistaLink(L),
     L.note ? el('div', { class: 'tenue' }, L.note) : null,
     bottoni(
-      btn('+ Aggiungi', () => aggiungiPezzo(L, attiva()), { class: 'piccolo', title: 'Aggiungi alla scocca attiva' }),
+      L.forme.length ? btn('+ Aggiungi', () => aggiungiPezzo(L, attiva()), { class: 'piccolo', title: 'Aggiungi alla scocca attiva' }) : el('span', { class: 'tenue' }, 'solo promemoria'),
       btn(aperto ? 'Chiudi' : 'Modifica', () => { aperto ? espansi.delete(L.id) : espansi.add(L.id); ridisegna(); }, { class: 'piccolo' }),
       btn('Duplica', () => { const n = clona(L); n.id = uid(); n.nome += ' (copia)'; S.libreria.splice(S.libreria.indexOf(L) + 1, 0, n); espansi.add(n.id); commit(); disegnaSx(); }, { class: 'piccolo' }),
       btn('✕', () => {
@@ -2430,7 +2563,9 @@ function pannelloPezzo(p) {
     bottoni(
       btn('Appoggia giù', () => { if (p.bloccato) return; const z0 = p.z; appoggia(p); const d = new V(0, 0, p.z - z0); spostaSeguaci(p, d); aggiornaScena(); commit(); disegnaDx(); }, { title: 'Scende sul fondo o sul pezzo sotto (e ci si impila)' }),
       btn('Contro la parete', () => { if (p.bloccato) return; const a = { x: p.x, y: p.y, z: p.z }; const r = controParete(p); spostaSeguaci(p, new V(p.x - a.x, p.y - a.y, p.z - a.z)); const lega = r.foro && !r.foro.segue; if (lega) r.foro.segue = p.id; aggiornaScena(); commit(); messaggio(`Contro la parete «${r.faccia}»` + (r.foro ? `, allineato al foro «${r.foro.nome}»` + (lega ? ' e collegato: il foro ora segue il pezzo' : '') : '') + '.'); }, { title: 'Alla parete più vicina; la boccola nel foro più vicino' }),
-      btn('Tieni dentro', () => { if (p.bloccato) return; tieniDentro(p); aggiornaScena(); commit(); })),
+      btn('Tieni dentro', () => { if (p.bloccato) return; p.fuori = false; tieniDentro(p); aggiornaScena(); commit(); disegnaDx(); })),
+    el('label', { class: 'tenue', title: 'Per i pezzi che stanno fuori apposta (la chiavetta Wi-Fi nella USB, un pezzo che non entra): non vengono segnati in rosso perché escono' },
+      el('input', { type: 'checkbox', checked: !!p.fuori, onchange: e => { p.fuori = e.target.checked; aggiornaScena(); commit(); } }), ' fuori dalla scocca apposta'),
     vivo(() => {
       const s = scocca(p.scocca), miei = s ? s.fori.filter(f => f.segue === p.id) : [], nel = p.nelForo && s ? foro(s, p.nelForo) : null;
       return el('div', { class: 'tenue' },
@@ -2554,7 +2689,7 @@ function seleziona(n, altri = []) {
 // toglie dalla selezione ciò che non c'è più o non si vede (modulo nascosto, livello Sostegni spento)
 function valido(n) {
   if (!n) return false;
-  if (n.tipo === 'pezzo') { const p = pezzo(n.id); return !!p && !nascosta(scocca(p.scocca)) && !(inSostegni(p) && S.vista.sostegni === false); }
+  if (n.tipo === 'pezzo') { const p = pezzo(n.id); return !!p && !nascosta(scocca(p.scocca)) && pezzoVisibile(p); }
   const s = scocca(n.scocca); return !!s && !!foro(s, n.id) && !nascosta(s);
 }
 function pulisciSel() {
@@ -2733,6 +2868,13 @@ function mostraModulo(s, si) {
   aggiornaScena(); commit(); disegnaSx(); disegnaDx();
   inquadra(DIREZIONI.prospettiva);
 }
+function mostraPezzi(si) {
+  S.vista.pezzi = si;
+  const c = document.getElementById('cPezzi'); if (c) c.checked = si;
+  if (!si) { const resta = selezionati().filter(x => x.tipo !== 'pezzo' || parteScocca(pezzo(x.id) || {})); if (resta.length !== selezionati().length) seleziona(resta[0] || null, resta.slice(1)); }
+  applicaVista(); salvaLocale();
+  messaggio(si ? 'Pezzi visibili.' : 'Pezzi nascosti: restano scocca, fori e supporti uniti alla scocca (P o la casella «Pezzi» per rimetterli).');
+}
 function soloModulo(s) {
   S.vista.nascoste = S.scocche.filter(x => x !== s).map(x => x.id);
   S.vista.attiva = s.id;
@@ -2747,6 +2889,8 @@ function disegnaModuli() {
       el('input', { type: 'checkbox', checked: !nascosta(s), onchange: e => mostraModulo(s, e.target.checked) }), ' ' + s.nome.replace(/^modulo\s+/i, ''))),
     el('label', { title: 'Mostra o nasconde il livello Sostegni (pezzi stampati a parte)', style: 'margin-left:8px' },
       el('input', { type: 'checkbox', checked: S.vista.sostegni !== false, onchange: e => { S.vista.sostegni = e.target.checked; if (!e.target.checked && sel?.tipo === 'pezzo' && pezzo(sel.id) && inSostegni(pezzo(sel.id))) seleziona(null); applicaVista(); salvaLocale(); } }), ' Sostegni'),
+    el('label', { title: 'Mostra o nasconde tutti i pezzi: spento restano solo la scocca, i fori e i supporti uniti alla scocca (tasto P)', style: 'margin-left:8px' },
+      el('input', { type: 'checkbox', id: 'cPezzi', checked: S.vista.pezzi !== false, onchange: e => mostraPezzi(e.target.checked) }), ' Pezzi'),
     (S.vista.nascoste || []).length ? null : btn('Solo l\'attivo', () => soloModulo(attiva()), { class: 'piccolo', title: 'Nasconde gli altri moduli' }),
     (S.vista.nascoste || []).length ? btn('Tutti', () => { S.vista.nascoste = []; aggiornaScena(); commit(); inquadra(DIREZIONI.prospettiva); }, { class: 'piccolo' }) : null].filter(Boolean));
 }
@@ -2940,6 +3084,26 @@ document.getElementById('bCsv').onclick = esportaCsvFori;
 document.getElementById('bPng').onclick = esportaPng;
 document.getElementById('bLista').onclick = esportaLista;
 document.getElementById('bStl').onclick = esportaStl;
+// MAIOLICA PROT: aggiunge al modulo i fori, i pezzi e i sostegni del progetto che mancano (per nome); non sposta niente
+function aggiungiMancanti(s, idPreset) {
+  const D = window.DATI_MAIOLICA, dati = D.scocche.find(x => x.id === idPreset);
+  if (!dati) return;
+  const fori = [], pezzi = [];
+  for (const f of dati.fori) if (!s.fori.some(h => h.nome === f.nome)) { const n = sistemaForo(clona(f)); const et = n.segue; n.segue = null; s.fori.push(n); fori.push([n, et]); }
+  for (const voce of (D.disposizione[idPreset] || [])) {
+    if (!voce.nome || pezziDi(s).some(q => q.etichetta === voce.nome)) continue;
+    if (voce.pezzo && !libDi(voce.pezzo)) { const N = D.libreria.find(l => l.id === voce.pezzo); if (N) S.libreria.push(sistemaLib(clona(N))); }
+    const p = piazza(s, voce); if (p) pezzi.push(voce.nome);
+  }
+  for (const [f, et] of fori) if (et) { const q = pezziDi(s).find(x => x.etichetta === et); if (q) f.segue = q.id; }
+  const nSost = sostegniBase(s, idPreset);
+  normalizza(s); aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+  const alt = dati.guscio.alt, rossi = conflitti(s).length;
+  if (!pezzi.length && !fori.length && !nSost) { messaggio(`In «${s.nome}» c'è già tutto MAIOLICA PROT.`); return; }
+  messaggio(`Aggiunti a «${s.nome}»: ${pezzi.length ? pezzi.join(', ') : 'nessun pezzo'}` + (fori.length ? `; fori ${fori.map(([f]) => f.nome).join(', ')}` : '') + (nSost ? `; ${nSost} sostegni` : '') + '. I pezzi già sistemati non sono stati toccati.'
+    + (s.guscio.alt < alt ? ` Attenzione: la scocca è alta ${fmt(s.guscio.alt)} mm, MAIOLICA PROT è alta ${fmt(alt)} (Scocca → Altezza).` : '')
+    + (rossi ? ` Ci sono ${rossi} urti (pezzi rossi) da sistemare. Ctrl+Z annulla tutto.` : ' Ctrl+Z annulla.'));
+}
 function ricomincia(idProgetto) {
   const j = JSON.stringify(S);
   statoIniziale(idProgetto); selVuota(); for (const k of Object.keys(cache)) delete cache[k];
@@ -3228,7 +3392,7 @@ if (cloud.id) avviaCloud();
 (function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
 
 // per le prove dalla console
-window.banco = { selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI };
+window.banco = { selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase };
 </script>
 </body>
 </html>
