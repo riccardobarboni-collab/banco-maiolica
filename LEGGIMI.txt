@@ -5,7 +5,7 @@ Due file, stesso programma:
 
   banco_maiolica.html          piccolo (150 kB), serve internet (scarica Three.js
                                da cdn.jsdelivr.net)
-  banco_maiolica_offline.html  grande (3,6 MB), funziona anche senza internet
+  banco_maiolica_offline.html  grande (3,7 MB), funziona anche senza internet
 
 Online (da condividere): https://riccardobarboni-collab.github.io/banco-maiolica/
 (repository pubblico github.com/riccardobarboni-collab/banco-maiolica: c'è solo
@@ -13,6 +13,28 @@ il programma, i progetti restano nel browser o nel JSON di chi lo usa).
 
 Si aprono con un doppio clic. Meglio Chrome o Edge: solo lì il programma
 scrive direttamente nel file del progetto.
+
+
+APERTURA, «NUOVO» E «SALVA»
+---------------------------
+La pagina si apre sempre col banco vuoto (la griglia) e il riquadro:
+  Riprendi l'ultimo lavoro   l'ultimo progetto rimasto nel browser (nome,
+                             data, ora); c'è solo se c'è qualcosa
+  Riapri «nome file»         il file dell'ultima volta (Chrome / Edge)
+  Apri un file…, ☁ Apri dal cloud
+  MAIOLICA BASE, MAIOLICA PROT, Scocca nuova vuota
+«Chiudi» lascia il banco vuoto. «Nuovo» nella barra riapre il riquadro.
+Il banco vuoto non cancella mai niente: finché non lo tocchi non si salva
+niente, all'apertura nessun file e nessun cloud è collegato. Passando a un
+altro progetto, quello di prima si salva (browser, file, cloud) e si
+scollega prima che arrivi il nuovo.
+Un progetto nuovo (BASE, PROT, scocca vuota) non è collegato a niente: il
+primo «Salva» chiede dove (in un file o nel cloud), poi ogni modifica si
+salva lì. Se cominci un progetto nuovo mentre l'ultimo lavoro non era mai
+stato salvato in un file o nel cloud, il riquadro ne tiene una copia (le
+ultime 3, «Riprendi»); un modello aperto e mai toccato non lascia copie.
+Con zero scocche il banco funziona: «Togli» toglie anche l'ultima (Ctrl+Z
+la riporta), la libreria si consulta, STL e CSV dicono che il banco è vuoto.
 
 
 LAVORARE SU PIÙ COMPUTER
@@ -25,9 +47,9 @@ LAVORARE SU PIÙ COMPUTER
    legge «📄 banco_maiolica.json · salvato alle …»).
 3. Sull'altro computer premi «Apri» e scegli lo stesso file: da lì in poi
    anche quel computer salva in quel file.
-4. Riaprendo la pagina, il programma si ricorda il file: se il browser lo
-   chiede, premi «Ricollega …». Se il file è stato cambiato sull'altro
-   computer, chiede se caricarlo.
+4. Riaprendo la pagina il banco è vuoto: nel riquadro «Riapri «nome del
+   file»» lo ricollega (se il browser lo chiede, dai il permesso). Se il file
+   è stato cambiato sull'altro computer, chiede se caricarlo.
 
 FILE CONDIVISO (DUE PERSONE O DUE COMPUTER)
 Il banco controlla il file collegato ogni 15 secondi, quando torni sulla
@@ -46,7 +68,8 @@ di passare la mano. OneDrive ci mette qualche secondo a portare il file.
 Con Firefox (o se il browser non lo permette) «Salva» scarica una copia del
 JSON: portala sull'altro computer e aprila con «Apri».
 
-Senza file salvato il progetto resta solo nel browser di quel computer.
+Senza file salvato il progetto resta solo nel browser di quel computer
+(«Riprendi l'ultimo lavoro» nel riquadro d'apertura).
 
 
 CLOUD (FIREBASE)
@@ -56,10 +79,11 @@ CLOUD (FIREBASE)
 dell'autore può leggere e scrivere (regole in firestore.rules); un altro
 account vede «accesso negato».
 
-  - «Salva il progetto aperto nel cloud…» gli dà un nome e lo collega: da
+  - «Salva il progetto aperto nel cloud…» (o «Salva» → «Nel cloud…» per un
+    progetto non ancora collegato) gli dà un nome e lo collega: da
     lì ogni modifica si salva anche nel cloud (in alto «☁ nome · salvato …»).
   - L'elenco della finestra mostra i progetti del cloud: «Apri» carica uno
-    e lo collega (Ctrl+Z torna al progetto di prima); «Rinomina» cambia il
+    e lo collega (il progetto di prima si salva e si scollega); «Rinomina» cambia il
     nome; «✕» lo elimina dal cloud (chiede conferma, non si può annullare;
     se era quello collegato, il progetto aperto resta nel browser).
   - Le modifiche salvate da un altro computer arrivano da sole; se qui c'erano
@@ -69,6 +93,8 @@ account vede «accesso negato».
     rete torna, nel cloud.
   - Un progetto nel cloud può pesare al massimo 1 MB (ora circa 45 kB).
 
+Il cloud non si apre da solo: all'apertura il banco è vuoto e «☁ Apri dal
+cloud» nel riquadro chiede quale progetto.
 Il cloud funziona solo dalla pagina online (o da localhost), non dal file
 aperto col doppio clic. Il browser e il file JSON restano il ripiego.
 Per la pagina su GitHub Pages: in Firebase, Authentication > Impostazioni >
@@ -76,71 +102,83 @@ Domini autorizzati deve esserci riccardobarboni-collab.github.io.
 
 PROGETTI PRONTI: MAIOLICA BASE E MAIOLICA PROT
 ---------------------------------------------
-«Ricomincia» chiede da quale progetto ripartire (Ctrl+Z torna a prima):
+Il riquadro «Nuovo» (vedi APERTURA) offre:
   MAIOLICA BASE  lo strumento: modulo comandi e modulo tasti coi pezzi al
-                 loro posto (le cuffie non ci sono più: tolti foro, minijack,
-                 rialzo e modulo TDA1308)
-  MAIOLICA PROT  la scocca del prototipo (fase 0), con tutti i pezzi
-                 comprati dentro e al loro posto, senza urti. BASE non cambia.
+                 loro posto. L'unico pezzo USB è la «USB-A doppia» (presa
+                 doppia impilata saldata sulla scheda pannello, fase 1) nel
+                 foro «USB 1 / USB 2», che non cambia.
+  MAIOLICA PROT  la scocca del prototipo (fase 0) con le millefori intere,
+                 tutti i pezzi al loro posto, senza urti. BASE non cambia.
                  In più rispetto a BASE:
                    - 0,4 mm di gioco su tutti i fori (diametro, larghezza,
                      altezza): le stampanti li fanno un po' stretti;
                    - fondo avvitato: colonnine unite al guscio (foro 2,2 per
-                     vite M2,5 autofilettante, alte = altezza - coperchio -
-                     fondo) e fori Ø 2,8 nel fondo che seguono le colonnine.
+                     vite M2,5 autofilettante) e fori Ø 2,8 nel fondo che
+                     seguono le colonnine.
+Scegliere un progetto pronto fa una copia nuova, non collegata a niente: i
+modelli non cambiano mai.
 
-  Modulo comandi PROT: alto 50 (BASE 32). Perché: sul fondo non stanno
-  affiancati HiFiBerry, Nano, hub e scheda pannello (dietro ci sono i jack
-  profondi 28). Allora i pezzi del retro non hanno rialzi (li tiene il dado
-  o la flangia sulla parete) e stanno in alto, fori a z 31,5:
-    - sotto jack e MIDI c'è la HiFiBerry (colonnine 5 + scheda 12 + 5 mm
-      d'aria per i fili = 24, il fondo dei jack);
-    - sotto accensione e USB c'è l'hub (45 x 45 x 15, stima);
-    - in cima l'accensione arriva a 40,3: + 2 d'aria = 42,3, sotto l'OLED 2
-      che scende 7 dal coperchio = 49,3, arrotondato a 50.
-  Davanti a sinistra la scheda pannello «Millefori pannello 53 x 40» (si
-  taglia da una 150 x 90) su 4 colonnine: Pico 2 pannello sul bordo verso
-  l'hub, 74HC4051, 6N138 nello zoccolo e la zona 15 x 10 per le resistenze
-  MIDI e pedale. Davanti a destra la Nano (ruotata: la USB-A guarda il
-  corridoio libero a sinistra, la USB-C il retro) su 4 colonnine, CM4 e
-  dissipatore sopra.
-  Retro, da sinistra (u = distanza dal bordo sinistro, z = 31,5):
-    Pedale 11, In 25,2, Out 39,4 (Ø 9,5), MIDI in 50,6, MIDI out 60 (Ø 6),
-    USB-C 70,9 (9 x 3,5, provvisorio), Accensione 84,8 (Ø 12),
-    USB 1 100,7 e USB 2 117,1 (13 x 15, provvisori).
-    Tra un foro e l'altro almeno 3 mm di parete, nessun foro a meno di 6 mm
-    dagli spigoli. La chiavetta Wi-Fi sta fuori, infilata in USB 2.
-  La USB-C della Nano non arriva al retro (servirebbe la scocca alta circa
-  55): al banco l'alimentatore va nella Nano; per la scocca chiusa c'è la
-  prolunga USB-C «rimandata» (con i fili CC!) e il foro USB-C provvisorio.
-  Dietro il foro USB-C restano 12 mm tra MIDI out e accensione.
-  Viti del fondo: 3, nei corridoi liberi (centro, destra, retro a destra):
-  a sinistra le schede vanno da parete a parete.
-  Nella scheda «Scocca» c'è il promemoria dei cavi (piattina HiFiBerry,
-  fili dei comandi alla scheda pannello, jack, USB).
+  I due moduli PROT sono larghi 158 e profondi 104: millefori intera 150 x 90
+  + 2 di parete + 3/5 di colonnine per lato; 104 è la profondità minima per
+  avere almeno 4 viti per modulo (con 100 non c'è posto per le colonnine
+  davanti e dietro alla scheda).
 
-  Modulo tasti PROT: alto 32 come BASE. Basetta «125 x 84» (millefori)
-  sotto i 24 pulsanti, il ripiano è più basso di 1,6 e grande quanto la
-  basetta (negli angoli ci sono le viti). Pico tasti su un rialzo di 5,
-  micro-USB verso il retro nel suo foro 12 x 8 (passa la spina del cavo
-  USB-A → micro-USB che va in USB 1), che segue il Pico.
+  Modulo comandi PROT: alto 56 (BASE 32). È l'altezza minima con 2 mm
+  d'aria, arrotondata al mm: comandano le prese RCA della HiFiBerry (in cima
+  a 51,2) e l'accensione sotto l'OLED 2.
+    - Sul fondo, su colonnine da 5, la scheda pannello (millefori intera,
+      righe A verso il retro): Pico 2 colonne 3-22 righe D-K (micro-USB verso
+      il fianco sinistro), 74HC4051 colonne 27-31 righe B-L, 6N138 colonne
+      28-31 righe Q-T. Sopra i pettini (righe B, M, O, Q; colonne 18, 34,
+      37) 20 mm liberi per i cavetti.
+    - Dietro a destra, sopra la parte vuota della millefori, la pila su
+      distanziali: dal basso 3 mm d'aria (stima), dissipatore, CM4, Nano
+      (girata: USB-A verso il retro, USB-C verso il fianco destro), 12 mm
+      di connettore, HiFiBerry con le RCA. La HiFiBerry è più grande della
+      Nano e sporge verso l'interno: da verificare sul pezzo vero.
+    - Retro, da sinistra (u = dal bordo sinistro, tutti a z 37,5, sopra la
+      scheda e i cavetti): Pedale 18,5, In 32,5, Out 46,5 (Ø 9,5), MIDI in
+      65, MIDI out 74,4 (Ø 6), Accensione 87,2 (Ø 12).
+    - Tre aperture per la plastica delle spine (stima, seguono il pezzo):
+        USB-A Nano      retro, u 123, z 27,1, 18 x 11  (cavo dell'hub)
+        USB-C Nano      fianco destro, u 46,5 dal retro, z 25,2, 14 x 9
+                        (alimentatore)
+        Micro-USB Pico  fianco sinistro, u 26,5 dal retro, z 19,6, 14 x 9
+                        (cavo all'hub)
+    - Hub USB e chiavetta Wi-Fi stanno fuori dalla scocca, apposta (la
+      chiavetta infilata nell'hub). Niente prolunghe: tutte le spine USB
+      entrano da fuori.
+    - Viti del fondo: 5 (retro a sinistra, retro al centro tra Out e MIDI
+      in, davanti a sinistra, al centro e a destra): sopra il resto del retro
+      ci sono gli OLED, a destra la pila.
+  Nella scheda «Scocca» c'è il promemoria dei cavi.
+
+  Modulo tasti PROT: alto 32 come BASE. Basetta tasti (millefori intera)
+  sotto i 24 pulsanti, che restano dove sono in BASE; la basetta appoggia
+  sul ripiano, grande quanto lei, con 5 gambe per lato. Pico tasti su un
+  rialzo, micro-USB nel suo foro 12 x 8 sul retro (cavo all'hub). Viti ai
+  quattro angoli.
 
 Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
 In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
 pezzi e i sostegni di MAIOLICA PROT che non ci sono (per nome: scheda
-pannello, Pico, 74HC4051, 6N138, hub, USB 2, chiavetta, basetta tasti...)
-senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua scocca è
-più bassa o il retro è diverso, i pezzi nuovi possono venire rossi: il
-messaggio lo dice. Per avere tutto il nuovo PROT: «Ricomincia» → PROT.
+pannello, Pico, 74HC4051, 6N138, pila, HiFiBerry, aperture USB, basetta
+tasti...) senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua
+scocca è più piccola, i pezzi nuovi possono venire rossi: il messaggio lo
+dice. Per avere tutto il nuovo PROT: «Nuovo» → MAIOLICA PROT.
 
 Un progetto salvato prima si aggiorna da solo all'apertura:
   - prima del 21/12/2026: via le cuffie e fori collegati ai loro pezzi;
   - versione 3 (21/12/2026): la libreria segue gli acquisti (pot WH148,
-    hub dell'autore, USB-C rimandata, 3 minijack, chiavetta Wi-Fi, cavo
-    USB, scheda pannello, basetta tasti, prese della Nano). Un campo
-    cambia solo se era ancora quello di prima: quello che hai cambiato tu
-    resta (il messaggio lo elenca). Pezzi e fori non si spostano; i pot
-    hanno la forma nuova coi piedini (stessa cima contro il coperchio).
+    hub dell'autore, 3 minijack, chiavetta Wi-Fi, cavo USB, prese della
+    Nano...);
+  - versione 4 (21/12/2026): millefori intere (scheda pannello e basetta
+    tasti 150 x 90), HiFiBerry con le RCA e USB-A doppia nuove, USB-A
+    singola e USB-C «non servono» più, note nuove.
+  Cambia solo la libreria, e un campo cambia solo se era ancora quello di
+  prima: quello che hai cambiato tu resta (il messaggio lo elenca). Scocche,
+  fori e pezzi non si spostano: in una scocca vecchia la scheda pannello e
+  la basetta, ora intere, possono uscire o toccare (rosse).
 Stati dei pezzi: ordinato, arrivato, da comprare, da stampare, rimandato,
 non serve. Un pezzo senza forme (il cavo) è solo un promemoria in libreria.
 Le misure con «stima» sono da prendere col calibro.
