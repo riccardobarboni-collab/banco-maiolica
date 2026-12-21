@@ -37,6 +37,35 @@ Con zero scocche il banco funziona: «Togli» toglie anche l'ultima (Ctrl+Z
 la riporta), la libreria si consulta, STL e CSV dicono che il banco è vuoto.
 
 
+COPIA PER CLAUDE, INCOLLA DA CLAUDE
+-----------------------------------
+«Copia per Claude» (barra in alto) mette negli appunti un testo corto del
+modulo attivo, da incollare nella chat con Claude:
+  - prima riga: progetto, versione, modulo, misure esterne;
+  - progetto nato da MAIOLICA BASE o PROT: solo ciò che è diverso dal
+    modello (pezzi, fori e supporti spostati, aggiunti +, tolti -), con il
+    valore di prima e quello di adesso (prima → adesso);
+    Maiusc + clic: l'elenco completo;
+  - un pezzo per riga: nome: x da-a, y da-a, z da-a (mm, un decimale;
+    con un numero negativo «-8.0 a 30.0»);
+  - un foro per riga: foro nome, faccia, misura, u, v;
+  - in fondo gli urti (!) e la selezione (>).
+  Nomi ripetuti nel modulo diventano «nome #2», «nome #3».
+«Incolla da Claude» apre una finestra dove incollare le righe di Claude.
+Capisce solo quattro comandi (nient'altro viene eseguito):
+  sposta "Jack In" x 33.6 y 2       angolo minimo dell'ingombro; x, y, z;
+                                    quelle che mancano non cambiano
+  ruota "Pot 1" 180                 gira di tanti gradi in più, attorno a z
+                                    e al centro del pezzo
+  foro "USB-C Nano" u 122.6 v 23.8 larg 14 alt 9   (tondo: d)
+  scocca alt 37                     larg, prof, alt
+Prima di applicare mostra cosa cambia (anche i pezzi e i fori che seguono)
+e gli urti che nascono o spariscono; poi «Applica» o «Annulla». Tutto
+insieme si annulla con un solo Ctrl+Z. Una riga non capita, un nome che
+non c'è, un pezzo bloccato o z di un pezzo appeso: lo dice e non applica
+niente. Un foro che seguiva un pezzo, se gli dai u o v, si stacca e resta
+dove lo metti.
+
 LAVORARE SU PIÙ COMPUTER
 ------------------------
 1. Copia banco_maiolica_offline.html sull'altro computer (questa cartella è

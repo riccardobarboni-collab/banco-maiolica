@@ -523,6 +523,9 @@ window.DATI_MAIOLICA = (function () {
     <div class="gruppo" id="moduli"></div>
     <div class="gruppo"><button id="bQuota" title="Clic su due punti: distanza in mm (Esc per uscire)">📏 Quota</button></div>
     <div class="gruppo"><button id="bAnnulla" title="Ctrl+Z">↶ Annulla</button><button id="bRipeti" title="Ctrl+Y">↷ Ripeti</button></div>
+    <div class="gruppo"><span class="t">Claude</span>
+      <button id="bCopiaClaude" title="Copia negli appunti un riassunto del modulo attivo da dare a Claude: nei progetti da MAIOLICA BASE o PROT solo le differenze dal modello. Maiusc + clic: l'elenco completo">Copia per Claude</button><button id="bIncollaClaude" title="Incolla le modifiche scritte da Claude (sposta, ruota, foro, scocca): prima le mostra, poi Applica o Annulla">Incolla da Claude</button>
+    </div>
     <div class="gruppo"><span class="t">Griglia</span>
       <button data-passo="0.5">0,5</button><button data-passo="1">1</button><button data-passo="5">5</button>
       <label title="I pezzi trascinati restano dentro la scocca"><input type="checkbox" id="cDentro"> tieni dentro</label>
@@ -3357,6 +3360,253 @@ document.getElementById('bCsv').onclick = esportaCsvFori;
 document.getElementById('bPng').onclick = esportaPng;
 document.getElementById('bLista').onclick = esportaLista;
 document.getElementById('bStl').onclick = esportaStl;
+
+/* ======================= CLAUDE: COPIA E INCOLLA =======================
+   «Copia per Claude»: un testo corto del modulo attivo (ingombri dei pezzi, fori, urti, selezione); nei progetti
+   nati da MAIOLICA BASE o PROT solo ciò che è diverso dal modello (Maiusc + clic: tutto).
+   «Incolla da Claude»: righe di soli quattro comandi (sposta, ruota, foro, scocca), lette con espressioni regolari,
+   mai eseguite come codice; prima un'anteprima su una copia del progetto, poi Applica (un solo passo di Ctrl+Z). */
+const n1 = v => { const t = (Math.round(v * 10) / 10).toFixed(1); return t === '-0.0' ? '0.0' : t; };
+const rot1 = v => { let d = Math.round(v * 10) / 10 % 360; if (d <= -180) d += 360; if (d > 180) d -= 360; return d === 0 ? 0 : d; };
+// nomi unici nel modulo: un nome ripetuto diventa «nome #2», «nome #3» (lo stesso in Copia e in Incolla)
+function nomiUnici(lista, nomeDi) {
+  const visti = new Map();
+  return lista.map(x => { const n = nomeDi(x) || '?'; const k = (visti.get(n) || 0) + 1; visti.set(n, k); return k > 1 ? `${n} #${k}` : n; });
+}
+const misuraForo = f => f.forma === 'cerchio' ? `Ø ${n1(f.d)}` : `${n1(f.larg)} x ${n1(f.alt)}`;
+// il modulo in numeri (con il progetto che c'è in S in quel momento)
+function descriviModulo(s) {
+  const ps = pezziDi(s), nomiP = nomiUnici(ps, nomePezzo), nomiF = nomiUnici(s.fori, f => f.nome);
+  const pezzi = ps.map((p, i) => {
+    const g = geoPezzo(p);
+    return { id: p.id, nome: nomiP[i], x: [n1(g.min.x), n1(g.max.x)], y: [n1(g.min.y), n1(g.max.y)], z: [n1(g.min.z), n1(g.max.z)], rot: [rot1(p.rx), rot1(p.ry), rot1(p.rz)].join(' ') };
+  });
+  const fori = s.fori.map((f, i) => ({ id: f.id, nome: nomiF[i], faccia: f.faccia, misura: misuraForo(f), u: n1(f.u), v: n1(f.v) }));
+  const nomeId = new Map([...pezzi.map(p => [p.id, p.nome])]);
+  const urti = conflitti(s).map(c => ({ chiave: c.a.id + '|' + (c.b ? c.b.id : '') + '|' + c.testo, testo: c.b ? `${nomeId.get(c.a.id)} tocca ${nomeId.get(c.b.id)}` : `${nomeId.get(c.a.id)} esce dalla scocca` }));
+  const G = s.guscio;
+  return { nome: s.nome, larg: n1(G.larg), prof: n1(G.prof), alt: n1(G.alt), pezzi, fori, urti };
+}
+// da-a; con un numero negativo «da a a» (si legge meglio di -62.0--17.0)
+const dA = ([a, b]) => a.startsWith('-') || b.startsWith('-') ? `${a} a ${b}` : `${a}-${b}`;
+const rigaPezzo = p => `${p.nome}: x ${dA(p.x)}, y ${dA(p.y)}, z ${dA(p.z)}`;
+const rigaForoCl = f => `foro ${f.nome}, ${f.faccia}, ${f.misura}, u ${f.u}, v ${f.v}`;
+const da = (a, b) => a === b ? a : `${a} → ${b}`;
+const daInt = (a, b) => a[0] === b[0] && a[1] === b[1] ? dA(b) : `${dA(a)} → ${dA(b)}`;
+// righe di ciò che è cambiato da A (prima) a B (adesso); pezzi e fori si accoppiano per nome
+function righeDifferenze(A, B) {
+  const out = [];
+  const sc = ['larg', 'prof', 'alt'].filter(k => A[k] !== B[k]).map(k => `${k} ${A[k]} → ${B[k]}`);
+  if (sc.length) out.push(`~ scocca: ${sc.join(', ')}`);
+  const pA = new Map(A.pezzi.map(p => [p.nome, p])), pB = new Map(B.pezzi.map(p => [p.nome, p]));
+  for (const b of B.pezzi) {
+    const a = pA.get(b.nome);
+    if (!a) { out.push('+ ' + rigaPezzo(b)); continue; }
+    if (a.x.join() === b.x.join() && a.y.join() === b.y.join() && a.z.join() === b.z.join() && a.rot === b.rot) continue;
+    out.push(`~ ${b.nome}: x ${daInt(a.x, b.x)}, y ${daInt(a.y, b.y)}, z ${daInt(a.z, b.z)}` + (a.rot !== b.rot ? `, rotazione ${a.rot} → ${b.rot}` : ''));
+  }
+  for (const a of A.pezzi) if (!pB.has(a.nome)) out.push('- ' + rigaPezzo(a).replace(':', ' (tolto):'));
+  const fA = new Map(A.fori.map(f => [f.nome, f])), fB = new Map(B.fori.map(f => [f.nome, f]));
+  for (const b of B.fori) {
+    const a = fA.get(b.nome);
+    if (!a) { out.push('+ ' + rigaForoCl(b)); continue; }
+    if (a.faccia === b.faccia && a.misura === b.misura && a.u === b.u && a.v === b.v) continue;
+    out.push(`~ foro ${b.nome}, ${da(a.faccia, b.faccia)}, ${da(a.misura, b.misura)}, u ${da(a.u, b.u)}, v ${da(a.v, b.v)}`);
+  }
+  for (const a of A.fori) if (!fB.has(a.nome)) out.push(`- foro ${a.nome} (tolto), ${a.faccia}, ${a.misura}, u ${a.u}, v ${a.v}`);
+  return out;
+}
+// il modulo com'è nel modello (BASE o PROT) da cui nasce il progetto; null se non nasce da lì
+function modelloDelModulo(s) {
+  const D = window.DATI_MAIOLICA, pr = D.progetti.find(x => x.id === S.progetto);
+  if (!pr || !s.preset || !pr.scocche.includes(s.preset)) return null;
+  const vero = S;
+  try {
+    S = { versione: VERSIONE, progetto: null, scocche: [], libreria: D.libreria.map(l => sistemaLib(clona(l))), pezzi: [], vista: vistaPredefinita() };
+    return { nome: pr.nome, d: descriviModulo(aggiungiPreset(s.preset)) };
+  } catch (e) { console.warn('modello non ricostruito', e); return null; } finally { S = vero; }
+}
+function testoPerClaude(completo = false) {
+  const s = attiva();
+  if (!s) return null;
+  const d = descriviModulo(s), mod = completo ? null : modelloDelModulo(s);
+  const righe = [`${lavoro.nome || 'Progetto senza nome'} · versione ${S.versione || VERSIONE} · modulo ${d.nome} · esterno ${d.larg} x ${d.prof} x ${d.alt} mm`];
+  if (mod) {
+    const diff = righeDifferenze(mod.d, d);
+    righe.push(`Differenze da ${mod.nome} (prima → adesso; + aggiunto, - tolto, ~ cambiato). Coordinate: angolo minimo e massimo dell'ingombro, mm.`);
+    righe.push(...(diff.length ? diff : ['nessuna: il modulo è come nel modello']));
+  } else {
+    righe.push('Pezzi (ingombro da-a in mm; x da sinistra, y dal retro, z dal fondo esterno):');
+    righe.push(...(d.pezzi.length ? d.pezzi.map(rigaPezzo) : ['nessuno']));
+    righe.push('Fori (nome, faccia, misura, centro u, v):');
+    righe.push(...(d.fori.length ? d.fori.map(rigaForoCl) : ['nessuno']));
+  }
+  righe.push(d.urti.length ? `Urti (${d.urti.length}):` : 'Urti: nessuno');
+  righe.push(...d.urti.map(u => '! ' + u.testo));
+  const selP = new Map(d.pezzi.map(p => [p.id, p])), selF = new Map(d.fori.map(f => [f.id, f]));
+  const sl = selezionati().map(n => n.tipo === 'pezzo' ? (selP.get(n.id) && rigaPezzo(selP.get(n.id))) : (n.scocca === s.id && selF.get(n.id) && rigaForoCl(selF.get(n.id)))).filter(Boolean);
+  if (sl.length) { righe.push('Selezione:'); righe.push(...sl.map(r => '> ' + r)); }
+  return righe.join('\n');
+}
+async function copiaTesto(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) { }
+  const a = el('textarea', { style: 'position:fixed;left:-9999px;top:0' }); a.value = t; document.body.append(a); a.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } a.remove();
+  return ok;
+}
+async function copiaPerClaude(e) {
+  commit();
+  const completo = !!e?.shiftKey, t = testoPerClaude(completo);
+  if (!t) { messaggio('Nessun modulo nel banco: non c\'è niente da copiare.'); return; }
+  const righe = t.split('\n').length;
+  if (await copiaTesto(t)) { messaggio(`Copiato per Claude (${righe} righe` + (completo ? ', elenco completo' : '') + '): incollalo nella chat.'); return; }
+  // appunti non raggiungibili: il testo in una finestra, già selezionato
+  document.getElementById('finCopia')?.remove();
+  const ta = el('textarea', { rows: 16, style: 'width:100%;font-family:monospace;font-size:12px', readonly: true }); ta.value = t;
+  const d = el('div', { id: 'finCopia', class: 'velo', onclick: ev => { if (ev.target === d) d.remove(); } }, el('div', { class: 'finestra', style: 'border-color:var(--blu);max-width:720px;width:90vw' },
+    el('h3', {}, 'Testo per Claude'), el('p', {}, 'Il browser non mi lascia scrivere negli appunti: copialo da qui (Ctrl+C).'), ta, bottoni(btn('Chiudi', () => d.remove()))));
+  document.body.append(d); ta.focus(); ta.select();
+}
+// legge le righe di Claude: torna { ops, errori }. Niente viene eseguito: si riconoscono solo i quattro comandi.
+const CHIAVI = { sposta: ['x', 'y', 'z'], foro: ['u', 'v', 'larg', 'alt', 'd'], scocca: ['larg', 'prof', 'alt'] };
+function leggiComandi(testo, s = attiva()) {
+  const ops = [], errori = [];
+  if (!s) return { ops, errori: ['nessun modulo nel banco'] };
+  const ps = pezziDi(s), nomiP = nomiUnici(ps, nomePezzo), nomiF = nomiUnici(s.fori, f => f.nome);
+  const cerca = (nomi, lista, n) => { let i = nomi.indexOf(n); if (i < 0) { const k = nomi.filter(x => x.toLowerCase() === n.toLowerCase()); if (k.length === 1) i = nomi.indexOf(k[0]); } return i < 0 ? null : lista[i]; };
+  const NUM = /^[+-]?\d+(?:[.,]\d+)?$/;
+  testo.split(/\r?\n/).forEach((riga0, i) => {
+    const riga = riga0.trim(), dove = `riga ${i + 1}`;
+    if (!riga || /^```/.test(riga)) return;
+    const m = /^(sposta|ruota|foro|scocca)(?:\s+(.*))?$/i.exec(riga);
+    if (!m) { errori.push(`${dove}: non capisco «${riga}» (comandi: sposta, ruota, foro, scocca)`); return; }
+    const cmd = m[1].toLowerCase(); let resto = (m[2] || '').trim(), nome = null;
+    if (cmd !== 'scocca') {
+      const q = /^(?:"([^"]+)"|“([^”]+)”|«([^»]+)»|'([^']+)')\s*(.*)$/.exec(resto);
+      if (!q) { errori.push(`${dove}: manca il nome tra virgolette in «${riga}»`); return; }
+      nome = (q[1] ?? q[2] ?? q[3] ?? q[4]).trim(); resto = q[5].trim();
+    }
+    const tok = resto ? resto.split(/\s+/) : [];
+    if (cmd === 'ruota') {
+      const p = cerca(nomiP, ps, nome);
+      if (!p) { errori.push(`${dove}: in «${s.nome}» non c'è un pezzo «${nome}»`); return; }
+      const a = (tok[0] || '').replace(/°$/, '');
+      if (tok.length !== 1 || !NUM.test(a)) { errori.push(`${dove}: ruota vuole un angolo in gradi (ruota "${nome}" 90)`); return; }
+      if (p.bloccato) { errori.push(`${dove}: «${nome}» è bloccato`); return; }
+      ops.push({ cmd, id: p.id, nome, ang: leggiNum(a), riga }); return;
+    }
+    const val = {};
+    if (!tok.length || tok.length % 2) { errori.push(`${dove}: dopo ${cmd}${nome ? ` "${nome}"` : ''} servono coppie chiave valore (${CHIAVI[cmd].join(', ')})`); return; }
+    for (let k = 0; k < tok.length; k += 2) {
+      const ch = tok[k].toLowerCase(), v = tok[k + 1];
+      if (!CHIAVI[cmd].includes(ch)) { errori.push(`${dove}: «${tok[k]}» non va con ${cmd} (si usa ${CHIAVI[cmd].join(', ')})`); return; }
+      if (ch in val) { errori.push(`${dove}: «${ch}» ripetuto`); return; }
+      if (!NUM.test(v)) { errori.push(`${dove}: «${v}» non è un numero`); return; }
+      val[ch] = leggiNum(v);
+    }
+    if (cmd === 'sposta') {
+      const p = cerca(nomiP, ps, nome);
+      if (!p) { errori.push(`${dove}: in «${s.nome}» non c'è un pezzo «${nome}»`); return; }
+      if (p.bloccato) { errori.push(`${dove}: «${nome}» è bloccato`); return; }
+      if ('z' in val && p.appeso) { errori.push(`${dove}: «${nome}» è appeso (${p.appeso === 'fondo' ? 'al fondo' : 'al coperchio'}): z non si cambia`); return; }
+      ops.push({ cmd, id: p.id, nome, val, riga });
+    } else if (cmd === 'foro') {
+      const f = cerca(nomiF, s.fori, nome);
+      if (!f) { errori.push(`${dove}: in «${s.nome}» non c'è un foro «${nome}»`); return; }
+      if (f.forma === 'cerchio' && ('larg' in val || 'alt' in val)) { errori.push(`${dove}: il foro «${nome}» è tondo: si usa d (diametro), non larg e alt`); return; }
+      if (f.forma !== 'cerchio' && 'd' in val) { errori.push(`${dove}: il foro «${nome}» è rettangolare: si usa larg e alt, non d`); return; }
+      if (['larg', 'alt', 'd'].some(k => k in val && val[k] <= 0)) { errori.push(`${dove}: le misure del foro devono essere più di 0`); return; }
+      ops.push({ cmd, id: f.id, nome, val, riga });
+    } else {
+      const G = s.guscio;
+      if (('larg' in val && val.larg < 10) || ('prof' in val && val.prof < 10)) { errori.push(`${dove}: larghezza e profondità almeno 10 mm`); return; }
+      if ('alt' in val && val.alt < G.coperchio + s.fondo.spess + 1) { errori.push(`${dove}: altezza almeno ${fmt(G.coperchio + s.fondo.spess + 1)} mm (coperchio + fondo + 1)`); return; }
+      ops.push({ cmd, val, riga });
+    }
+  });
+  return { ops, errori };
+}
+// applica le operazioni al modulo s del progetto che c'è in S; torna le note (fori staccati dal loro pezzo)
+function applicaComandi(s, ops) {
+  const note = [];
+  for (const o of ops) {
+    if (o.cmd === 'sposta') {
+      const p = pezzo(o.id), d = new V();
+      for (const [ax, v] of Object.entries(o.val)) d[ax] = v - p[ax];
+      spostaConFigli(p, d);
+    } else if (o.cmd === 'ruota') {
+      const p = pezzo(o.id), c = geoPezzo(p).centro;
+      const R = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.rx * DEG, p.ry * DEG, p.rz * DEG, 'XYZ'));
+      const e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeRotationZ(o.ang * DEG).multiply(R), 'XYZ');
+      const a = x => { let d = Math.round(x * RAD * 100) / 100; if (d <= -180) d += 360; return d === 0 ? 0 : d; };
+      p.rx = a(e.x); p.ry = a(e.y); p.rz = a(e.z);
+      const g2 = geoPezzo(p); p.x = r3(c.x - g2.fullH.x); p.y = r3(c.y - g2.fullH.y); p.z = r3(c.z - g2.fullH.z);
+    } else if (o.cmd === 'foro') {
+      const f = foro(s, o.id);
+      if (f.segue && ('u' in o.val || 'v' in o.val)) { const q = pezzo(f.segue); note.push(`il foro «${o.nome}» non segue più «${q ? nomePezzo(q) : '?'}» (resta dove lo metti)`); f.segue = null; }
+      Object.assign(f, o.val);
+    } else Object.assign(s.guscio, o.val);
+    normalizza(s);
+  }
+  return note;
+}
+// prova le operazioni su una copia del progetto: torna le righe di ciò che cambia e gli urti che nascono o spariscono
+function provaComandi(s, ops) {
+  const vero = S;
+  try {
+    S = clona(vero); const c = scocca(s.id);
+    normalizza(c); // prima posizione dei fori nella copia (i pezzi nel foro lo seguono)
+    const A = descriviModulo(c), note = applicaComandi(c, ops), B = descriviModulo(c);
+    const kA = new Set(A.urti.map(u => u.chiave)), kB = new Set(B.urti.map(u => u.chiave));
+    return { righe: righeDifferenze(A, B), note, nuovi: B.urti.filter(u => !kA.has(u.chiave)).map(u => u.testo), via: A.urti.filter(u => !kB.has(u.chiave)).map(u => u.testo) };
+  } finally { S = vero; }
+}
+function finestraIncolla() {
+  document.getElementById('finIncolla')?.remove();
+  const s = attiva();
+  if (!s) { messaggio('Nessun modulo nel banco: non c\'è dove incollare.'); return; }
+  commit();
+  let letto = null;
+  const chiudi = () => d.remove();
+  const ta = el('textarea', { rows: 8, style: 'width:100%;font-family:monospace;font-size:12px', placeholder: 'sposta "Jack In" x 33.6 y 2\nruota "Pot 1" 180\nforo "USB-C Nano" u 122.6 v 23.8 larg 14 alt 9\nscocca alt 37' });
+  const esito = el('div', { style: 'max-height:40vh;overflow:auto;font-family:monospace;font-size:12px;margin:6px 0' });
+  const bApplica = btn('Applica', () => applica(), { disabled: true, title: 'Applica tutto insieme (Ctrl+Z annulla tutto in un colpo)' });
+  const controlla = () => {
+    letto = null; bApplica.disabled = true; esito.replaceChildren();
+    const t = ta.value;
+    if (!t.trim()) { esito.append(el('div', { class: 'tenue' }, 'Incolla qui sopra le righe di Claude.')); return; }
+    const { ops, errori } = leggiComandi(t, s);
+    if (errori.length) { esito.append(el('div', { class: 'conflitto' }, 'Non applico niente:'), ...errori.map(x => el('div', { class: 'conflitto' }, '✕ ' + x))); return; }
+    if (!ops.length) { esito.append(el('div', { class: 'tenue' }, 'Nessun comando.')); return; }
+    const r = provaComandi(s, ops);
+    esito.append(el('div', {}, el('b', {}, `${ops.length} comandi in «${s.nome}». Cambia:`)),
+      ...(r.righe.length ? r.righe.map(x => el('div', {}, x)) : [el('div', { class: 'tenue' }, 'niente (i valori sono già questi)')]),
+      ...r.note.map(x => el('div', { class: 'tenue' }, 'nota: ' + x)),
+      r.nuovi.length ? el('div', { class: 'conflitto', style: 'margin-top:4px' }, el('b', {}, `Urti nuovi (${r.nuovi.length}):`)) : el('div', { class: 'ok', style: 'margin-top:4px' }, '✓ nessun urto nuovo'),
+      ...r.nuovi.map(x => el('div', { class: 'conflitto' }, '! ' + x)),
+      ...(r.via.length ? [el('div', { class: 'ok' }, `Urti che spariscono (${r.via.length}):`), ...r.via.map(x => el('div', { class: 'ok' }, '✓ ' + x))] : []));
+    letto = { ops, testo: t }; bApplica.disabled = false;
+  };
+  const applica = () => {
+    if (!letto || letto.testo !== ta.value) { controlla(); return; }
+    commit(); // la storia è in pari: Ctrl+Z torna esattamente a qui
+    const note = applicaComandi(s, letto.ops);
+    aggiornaScena(); commit(); disegnaSx(); disegnaDx();
+    chiudi();
+    const rossi = conflitti(s).length;
+    messaggio(`Applicati ${letto.ops.length} comandi di Claude in «${s.nome}»` + (note.length ? ` (${note.join('; ')})` : '') + '.' + (rossi ? ` Urti: ${rossi}.` : '') + ' Ctrl+Z annulla tutto.');
+  };
+  ta.addEventListener('input', () => { letto = null; bApplica.disabled = true; clearTimeout(ta._t); ta._t = setTimeout(controlla, 400); });
+  const d = el('div', { id: 'finIncolla', class: 'velo' }, el('div', { class: 'finestra', style: 'border-color:var(--blu);max-width:720px;width:90vw' },
+    el('h3', {}, `Incolla da Claude · modulo «${s.nome}»`),
+    el('div', { class: 'tenue' }, 'Una riga per comando; le coordinate sono l\'angolo minimo dell\'ingombro (mm), quelle che mancano non cambiano. Solo: sposta "pezzo" x y z · ruota "pezzo" gradi (in più, attorno a z e al centro del pezzo) · foro "foro" u v larg alt d · scocca larg prof alt.'),
+    ta, esito,
+    bottoni(btn('Controlla', controlla), bApplica, btn('Annulla', chiudi, { class: 'piccolo' }))));
+  document.body.append(d); ta.focus();
+  controlla();
+}
+document.getElementById('bCopiaClaude').onclick = copiaPerClaude;
+document.getElementById('bIncollaClaude').onclick = finestraIncolla;
 // MAIOLICA PROT: aggiunge al modulo i fori, i pezzi e i sostegni del progetto che mancano (per nome); non sposta niente
 function aggiungiMancanti(s, idPreset) {
   const D = window.DATI_MAIOLICA, dati = D.scocche.find(x => x.id === idPreset);
@@ -3736,7 +3986,7 @@ mostraCloud();
 (function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
 
 // per le prove dalla console
-window.banco = { lascia, nuovoDa, riprendi, finestraInizio, salvaLocale, get lavoro() { return lavoro; }, get fileRicordato() { return fileRicordato; }, set fileRicordato(h) { fileRicordato = h; }, riapriFile, apriHandle, cloud, puntoAsse, selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase };
+window.banco = { testoPerClaude, leggiComandi, provaComandi, applicaComandi, finestraIncolla, copiaPerClaude, get storia() { return storia; }, lascia, nuovoDa, riprendi, finestraInizio, salvaLocale, get lavoro() { return lavoro; }, get fileRicordato() { return fileRicordato; }, set fileRicordato(h) { fileRicordato = h; }, riapriFile, apriHandle, cloud, puntoAsse, selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase };
 </script>
 </body>
 </html>
