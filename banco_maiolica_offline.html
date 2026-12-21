@@ -245,12 +245,12 @@ window.DATI_MAIOLICA = (function () {
     ],
   };
 
-  // ---------- MAIOLICA PROT: la scocca del prototipo (versione 4, 21/12/2026: millefori intere) ----------
+  // ---------- MAIOLICA PROT: la scocca del prototipo (versione 5, 21/12/2026: modulo comandi basso) ----------
   // Copia di MAIOLICA BASE con misure, disposizione e sostegni suoi (BASE non cambia), più:
   //  - GIOCO di stampa su tutti i fori (le stampanti li fanno un po' stretti): + 0,4 mm su diametro, larghezza e altezza;
   //  - fondo avvitato: colonnine Ø 7 unite al guscio (foro 2,2 per vite M2,5 autofilettante, alte = alt - coperchio -
   //    fondo) e fori Ø 2,8 nel fondo che seguono le colonnine.
-  // Le due millefori si usano intere (150 x 90) e la scocca si adatta a loro:
+  // La basetta dei tasti è una millefori intera (150 x 90) e la scocca si adatta a lei (il modulo comandi ha le stesse misure in pianta):
   //  - larghezza 158 = 150 + 2 di gioco per lato + 2 di parete per lato (con meno gioco gli angoli vivi della
   //    scheda toccano la curva interna della scocca, raggio 4);
   //  - profondità 104: ai lati della scheda le colonnine delle viti non ci stanno (2 mm di gioco), allora stanno
@@ -258,62 +258,120 @@ window.DATI_MAIOLICA = (function () {
   //  - tasti alti 32 come BASE; comandi alti ALT_PROT (sotto).
   const GIOCO = 0.4, VITE_FONDO = 2.8, LARG_PROT = 158, PROF_PROT = 104;
   const MFX = 4, MFY = 7; // angolo della millefori (verso retro e sinistra) in tutti e due i moduli: 2 di parete + 2 di gioco; 2 + 5 di colonnina
-  const rigaN = n => MF.bordo + (n - 1) * MF.passo; // centro della riga n (1 = A)
   const colonnaVite = (nome, x, y, h, d = 7) => ({ tipo: 'colonnina', pos: [x, y], nome, attacco: 'coperchio', unito: true, param: { d, foro: 2.2, h } });
   const viti = {
-    // comandi: dietro a sinistra prima del Pedale e tra Out e MIDI in (sopra ci sono gli OLED, a destra la pila); davanti tre
-    comandi_prot: [['Vite retro sx', 8, 3.5], ['Vite retro centro', 57.5, 3.5], ['Vite davanti sx', 8, 100.5], ['Vite davanti centro', 79, 100.5], ['Vite davanti dx', 150, 100.5]],
+    // comandi: dietro ai due angoli (prima del Pedale e dopo la tacca del cavo hub); davanti tre
+    comandi_prot: [['Vite retro sx', 8, 3.5], ['Vite retro dx', 150, 3.5], ['Vite davanti sx', 8, 100.5], ['Vite davanti centro', 79, 100.5], ['Vite davanti dx', 150, 100.5]],
     // tasti: ai quattro angoli, davanti e dietro la basetta
     tasti_prot: [['Vite retro sx', 8, 3.5], ['Vite retro dx', 150, 3.5], ['Vite davanti sx', 8, 100.5], ['Vite davanti dx', 150, 100.5]],
   };
 
-  // Modulo comandi, come lo monto (manuale di montaggio del 21/12):
-  //  - scheda pannello sul fondo su colonnine da 5 (sotto della scheda a z 7, sopra a 8,6), righe A verso il retro.
-  //    Pezzi contati dai fori: Pico 2 colonne 3-22 righe D-K, micro-USB verso il fianco sinistro; 74HC4051 colonne
-  //    27-31 righe B-L; 6N138 colonne 28-31 righe Q-T. Sopra i pettini 20 mm liberi per i cavetti (fino a z 28,6);
-  //  - pila del computer dietro a destra, sopra la parte vuota della millefori, su distanziali. Dal basso: ARIA_PILA
-  //    d'aria (stima), dissipatore 6, CM4 5, Nano (girata di 90°: USB-A contro il retro, USB-C contro il fianco
-  //    destro), 12 mm tra la scheda della Nano e quella della HiFiBerry (il connettore a 40 poli), HiFiBerry con le RCA,
-  //    più grande della Nano: sporge verso l'interno (sinistra e davanti), posizione da verificare sul pezzo vero;
-  //  - retro, da sinistra, sopra la scheda e i cavetti: Pedale, In, Out, MIDI in, MIDI out, accensione (fori a
-  //    z ZR_PROT: il fondo del pulsante di accensione, 17,6, resta sopra i cavetti); a destra la USB-A della Nano;
-  //  - hub USB e chiavetta Wi-Fi fuori dalla scocca. Tre aperture per le spine (con la plastica): USB-A della Nano
-  //    (retro), USB-C della Nano (fianco destro, alimentatore), micro-USB del Pico (fianco sinistro, cavo all'hub);
-  //  - ALT_PROT: la minima senza urti con 2 mm d'aria, arrotondata al mm. Comandano le prese RCA (cima a 51,2, + 2 d'aria
-  //    + 2 di coperchio = 55,2) e l'accensione sotto l'OLED 2 (cima a 46,3 + 2 + 7 dell'OLED = 55,3): 56.
-  const ALT_PROT = 56, ZR_PROT = 37.5, ARIA_PILA = 3, PILA_DIST = 12;
-  const zMF = 2 + 5, zSu = zMF + 1.6;                   // millefori: sotto e sopra
+  // Modulo comandi, come lo monto (versione 5, 21/12/2026): tutto su un piano solo, alto ALT_PROT (37; 43 con TAGLIO false).
+  //  - dietro, da sinistra: Pedale, In, Out, MIDI in, MIDI out, accensione (fori a z ZR_PROT), poi la micro-USB del
+  //    Pico pannello e la USB-C della Nano, con la spina contro il retro; nell'angolo la tacca del cavo dell'hub;
+  //  - davanti a sinistra la HiFiBerry, sul fondo su 4 colonnine da 10, RCA verso il davanti (non si dissaldano):
+  //    collegata alla Nano da 10 fili saldati, non impilata;
+  //  - a destra il pezzo di millefori da 67 x 90 (27 colonne) su colonnine: Pico pannello in piedi sul bordo del
+  //    retro, 74HC4051, 6N138, resistenze e pettini; sopra, dietro, la pila dissipatore / CM4 / Nano su distanziali da 8
+  //    nei fori del CM4; nell'angolo la spina dell'hub nella USB-A della Nano;
+  //  - niente prese sui fianchi e niente staffe: encoder, pot, jack, minijack e accensione col loro dado, gli schermi
+  //    con 4 viti; i due Aux su una basetta 50 x 12 avvitata a 2 colonnine che scendono dal coperchio;
+  //  - hub USB e chiavetta Wi-Fi fuori dalla scocca.
+  // ---------- PROT v5: pezzi nuovi o corretti in libreria ----------
+  // Nano dalla foto quotata Waveshare (55 x 40): USB-C e microSD su un lato corto, USB-A sul lato corto OPPOSTO; pettine al centro.
+  // Vista dal lato delle prese, il CM4 sta sotto. La Nano non ha fori di fissaggio: si usano i 4 fori del CM4.
+  const nuoviPezzi = {
+    nano: { note: 'dalla foto quotata Waveshare: USB-C e microSD su un lato corto, USB-A sul lato corto opposto, fori del pettine a 40 poli al centro; il CM4 si innesta SOTTO. Non ha fori di fissaggio: si usano i 4 del CM4',
+      forme: [box(55, 40, 1.6), box(7.5, 9, 3.2, 0, 26.9, 1.6, 'corpo', 'USB-C'), box(12, 12.5, 1.6, 3.5, 2.6, 1.6, 'corpo', 'microSD'),
+        box(10, 14.2, 6.4, 45, 1.7, 1.6, 'corpo', 'USB-A'),
+        cil(3, 0.5, '-x', 0.5, 31.4, 3.2, 'boccola'), cil(3, 0.5, '+x', 54.5, 8.8, 4.8, 'boccola')] },
+    hifi_rca: { note: 'solo per PROT. Dalla foto: connettore a 40 poli lungo un lato da 65; sul lato opposto ingresso 3,5 e RCA, che sporgono circa 9. Alta 2 cm in tutto (scheda tecnica). J4 (ingresso) e P5 (uscita) sono pettini: ci si infilano i cavetti. Posizioni lette dalla foto: da verificare',
+      forme: [box(51, 5, 8.5, 7, 1, 0, 'corpo', 'connettore 40 poli'), box(65, 56, 1.6, 0, 0, 8.5), box(51, 5, 3, 7, 1, 10.1, 'corpo', 'fili saldati'),
+        box(12, 14, 6, 6, 45, 10.1, 'corpo', 'ingresso 3,5'), box(10, 20, 10.5, 23, 45, 10.1, 'corpo', 'RCA'), box(10, 20, 10.5, 41, 45, 10.1, 'corpo', 'RCA'),
+        box(6, 8, 20, 9, 32.5, 10.1, 'corpo', 'cavetti J4'), box(6, 8, 20, 55, 32.5, 10.1, 'corpo', 'cavetti P5')] },
+    usbc: { note: 'non serve per PROT: l\'alimentatore si infila da fuori direttamente nella USB-C della Nano, dal retro. Se la USB-C della Nano non può stare sul retro, prolunga USB 3.1 Gen 2 con i fili CC (es. SYSTEM-S 30 cm piatta da pannello, eBay); molte prolunghe non hanno i fili CC e la Nano resterebbe spenta. Flangia circa 21,5 x 12,5, viti a 28' },
+  };
+  // ---------- Modulo comandi PROT v5: tutto su un piano solo ----------
+  // TAGLIO true  = dalla millefori si tiene un pezzo di 27 colonne (67 x 90): la HiFiBerry sta sul fondo. Alto 37.
+  // TAGLIO false = millefori intera 150 x 90 anche sotto la HiFiBerry. Stesse posizioni x, y. Alto 43.
+  const TAGLIO = true;
+  const ALT_PROT = TAGLIO ? 37 : 43, ZR_PROT = 18, ARIA_PILA = 2;
+  const zMF = 2 + 4, zSu = zMF + 1.6, BX = 87;            // scheda: sotto e sopra; BX = bordo sinistro del pezzo tagliato (x)
   const zDiss = zSu + ARIA_PILA, zCM4 = zDiss + 6, zNano = zCM4 + 5;
-  const zHifi = zNano + 1 + PILA_DIST - 5;              // la scheda della Nano sta a 1 dal fondo del pezzo; la HiFiBerry ha 5 di connettore sotto
-  const xNano = LARG_PROT - 2 - 1 - 40;                 // a 1 mm dal fianco destro (USB-C)
+  const zHifiBase = TAGLIO ? 2 : zSu, HX = 14, HY = 31;   // la HiFiBerry sta su distanziali da 10
+  const NX = 114, NY = 7;                                 // angolo della Nano
+  const cx = c => 1.27 + (c - 1) * MF.passo, ry = r => MF.bordo + (r - 1) * MF.passo; // fori del pezzo tagliato: colonna 1-27, riga 1-35
+  const off = TAGLIO ? 0 : BX - MFX;
+  const zonaP = (c0, c1, r0, r1, h, ruolo, nome) => box(+((c1 - c0 + 1) * MF.passo).toFixed(2), +((r1 - r0 + 1) * MF.passo).toFixed(2), h,
+    +(off + cx(c0) - MF.passo / 2).toFixed(2), +(ry(r0) - MF.passo / 2).toFixed(2), 1.6, ruolo, nome);
+  // i campi della versione 4 che la 5 cambia (per aggiornare i progetti salvati: si cambia solo ciò che è ancora così)
+  const libPrima5 = JSON.parse(JSON.stringify({
+    nano: (({ note, forme }) => ({ note, forme }))(libreria.find(l => l.id === 'nano')),
+    hifi_rca: (({ note, forme }) => ({ note, forme }))(libreria.find(l => l.id === 'hifi_rca')),
+    usbc: (({ note }) => ({ note }))(libreria.find(l => l.id === 'usbc')),
+    mf_pannello: (({ nome, note, forme }) => ({ nome, note, forme }))(libreria.find(l => l.id === 'mf_pannello')),
+  }));
+  Object.assign(libreria.find(l => l.id === 'nano'), nuoviPezzi.nano);
+  Object.assign(libreria.find(l => l.id === 'hifi_rca'), nuoviPezzi.hifi_rca);
+  Object.assign(libreria.find(l => l.id === 'usbc'), nuoviPezzi.usbc);
+  Object.assign(libreria.find(l => l.id === 'mf_pannello'), {
+    nome: TAGLIO ? 'Scheda pannello, millefori tagliata 67 × 90' : 'Scheda pannello, millefori intera 150 × 90',
+    note: 'Pico 2 in piedi sul bordo del retro (colonne 3-10, righe 1-20), 74HC4051 colonne 1-5 righe 23-33, 6N138 colonne 8-11 righe 23-26, resistenze davanti al 6N138, pettini nella colonna 1 e nelle colonne 13-19. Colonne contate dal bordo sinistro del pezzo da 67. Da ridisegnare foro per foro nel manuale prima di saldare',
+    forme: [box(TAGLIO ? 67 : 150, 90, 1.6), zonaP(1, 1, 5, 20, 20, 'corpo', 'cavetti'), zonaP(13, 19, 23, 34, 20, 'corpo', 'cavetti'), zonaP(8, 11, 28, 34, 6, 'corpo', 'resistenze')] });
+  libreria.push(
+    { id: 'basetta_aux', nome: 'Basetta Aux 50 × 12 (ritaglio di millefori)', breve: 'Basetta Aux', negozio: 'ritaglio', qta: 1, stato: 'da stampare', misure: 'stima', colore: '#c8a35a', appeso: null,
+      note: 'ci si saldano i due pulsanti Aux; si avvita con 2 viti M2,5 alle colonnine che scendono dal coperchio. Senza ritaglio: la stessa piastrina stampata', forme: [box(50, 12, 1.6), box(44, 8, 2.5, 3, 2, -2.5, 'corpo', 'saldature e fili')] },
+    { id: 'tasto_aux', nome: 'Tasto Aux 9,4 × 9,4', breve: 'Tasto Aux', negozio: 'da stampare', qta: 2, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
+      note: 'come la piastrella dei tasti, più piccolo: sta nel foro 10 × 10 sopra il pulsante', forme: [box(9.4, 9.4, 5)] },
+    { id: 'spina_hub', nome: 'Spina USB-A del cavo dell\'hub', breve: 'Spina hub', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#222222', appeso: null,
+      note: 'lo spazio per la spina infilata nella Nano; il cavo esce dalla tacca del retro', forme: [box(16, 30, 8)] },
+    { id: 'pettine_nano', nome: 'Pettine 40 poli della Nano, coi fili saldati', breve: 'Pettine Nano', negozio: 'Waveshare', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#333333', appeso: null,
+      note: 'pettine alto circa 8,5 + 2 per i fili della HiFiBerry', forme: [box(5.1, 51, 10.5)] },
+    { id: 'distanziale8', nome: 'Distanziale M2,5 nylon da 8', breve: 'Distanziale 8', negozio: 'Melopero', qta: 4, stato: 'ordinato', misure: 'stima', colore: '#f2f2f2', appeso: null,
+      note: 'nei 4 fori del CM4 (la Nano non ne ha); altezza vera da scegliere col dissipatore montato', forme: [cil(5, 8, '+z', 2.5, 2.5, 0)] });
+  // 4 viti M2,5 passanti per schermo (interasse 27: stima)
+  const vitiOled = [['OLED 1', 36.5], ['OLED 2', 94.5]].flatMap(([n, x]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b], i) =>
+    cerchio(`Vite ${n} ${i + 1}`, 'coperchio', 2.5, x + a * 13.5, 20 + b * 13.5, { provvisorio: true })));
   const retroProt = [
-    cerchio('Pedale', 'retro', 9.5, 18.5, ZR_PROT), cerchio('In', 'retro', 9.5, 32.5, ZR_PROT), cerchio('Out', 'retro', 9.5, 46.5, ZR_PROT),
-    cerchio('MIDI in', 'retro', 6, 65, ZR_PROT), cerchio('MIDI out', 'retro', 6, 74.4, ZR_PROT),
-    cerchio('Accensione', 'retro', 12, 87.2, ZR_PROT),
-    // aperture per la plastica delle spine (stima); u e v li dà il pezzo che seguono
-    rett('USB-A Nano', 'retro', 18, 11, 1.5, 123, 27, { provvisorio: true, segue: 'Nano' }),        // il cavo dell'hub
-    rett('USB-C Nano', 'destra', 14, 9, 1.5, 46.5, 25, { provvisorio: true, segue: 'Nano' }),       // l'alimentatore
-    rett('Micro-USB Pico pannello', 'sinistra', 14, 9, 1.5, 26.5, 20, { provvisorio: true, segue: 'Pico pannello' }), // cavo verso l'hub
+    cerchio('Pedale', 'retro', 9.5, 19, ZR_PROT), cerchio('In', 'retro', 9.5, 33.6, ZR_PROT), cerchio('Out', 'retro', 9.5, 48.2, ZR_PROT),
+    cerchio('MIDI in', 'retro', 6, 60, ZR_PROT), cerchio('MIDI out', 'retro', 6, 69.4, ZR_PROT),
+    cerchio('Accensione', 'retro', 12, 82.8, ZR_PROT),
+    rett('Micro-USB Pico pannello', 'retro', 14, 9, 1.5, 102.3, 18.6, { provvisorio: true, segue: 'Pico pannello' }), // cavo dall'hub
+    rett('USB-C Nano', 'retro', 14, 9, 1.5, 122.6, 23.8, { provvisorio: true, segue: 'Nano' }),                       // l'alimentatore
+    rett('Tacca cavo hub', 'retro', 6, 6, 1, 138, 4, { provvisorio: true }),                                         // aperta verso il fondo
   ];
+  const PROMEMORIA = 'Cavi (solo promemoria): 10 fili dalla Nano alla HiFiBerry (B4: 5V, 3V3, GND x2, GPIO2/3, GPIO18-21), circa 10 cm, saldati; '
+    + 'cavetti da OLED, encoder, pot e Aux ai pettini della scheda pannello; Out a P5 e In a J4 della HiFiBerry; Pedale e MIDI alla scheda pannello. '
+    + 'USB: alimentatore → USB-C della Nano (retro); hub (fuori) → il suo cavo entra dalla tacca del retro e va nella USB-A della Nano; hub → Pico pannello (micro-USB, retro), modulo tasti, chiavetta Wi-Fi.';
+  const dist = (pezzo, nome, z, punti) => punti.map(([x, y], i) => ({ pezzo, x: +(x - 2.5).toFixed(2), y: +(y - 2.5).toFixed(2), z, nome: `${nome} ${i + 1}` }));
+  const angoli = (x, y, l, p, m = 3.5) => [[x + m, y + m], [x + l - m, y + m], [x + m, y + p - m], [x + l - m, y + p - m]];
+  const hifiFori = [[HX + 3.5, HY + 3.5], [HX + 61.5, HY + 3.5], [HX + 3.5, HY + 52.5], [HX + 61.5, HY + 52.5]];
   disposizione.comandi_prot = [
-    ...disposizione.comandi.filter(v => !['HiFiBerry', 'Nano', 'CM4', 'Dissipatore', 'USB 1', 'USB-A doppia'].includes(v.nome)),
-    { pezzo: 'mf_pannello', x: MFX, y: MFY, z: zMF, nome: 'Scheda pannello' },
-    { pezzo: 'pico_p', x: +(MFX + colX(12.5) - 25.5).toFixed(2), y: +(MFY + rigaN(7.5) - 10.5).toFixed(2), z: zSu, nome: 'Pico pannello' },
-    { pezzo: 'mux', x: +(MFX + colX(29) - 6.35).toFixed(2), y: +(MFY + rigaN(7) - 13.95).toFixed(2), z: zSu, nome: '74HC4051' },
-    { pezzo: 'opto', x: +(MFX + colX(29.5) - 5).toFixed(2), y: +(MFY + rigaN(18.5) - 4).toFixed(2), z: zSu, nome: '6N138' },
-    // la pila: x, y = angolo verso retro e sinistra; «su» = sta sopra quel pezzo (spostando il dissipatore si sposta tutta)
-    { pezzo: 'dissipatore', x: xNano + 40 / 2 - 17 / 2, y: 2 + 55 / 2 - 17 / 2, z: zDiss, nome: 'Dissipatore' },
-    { pezzo: 'cm4', x: xNano, y: 2, z: zCM4, rz: -90, su: 'Dissipatore', nome: 'CM4' },
-    { pezzo: 'nano', x: xNano, y: 2, z: zNano, rz: -90, su: 'CM4', nome: 'Nano' },
-    { pezzo: 'hifi_rca', x: xNano + 40 - 56, y: 2, z: zHifi, rz: 90, su: 'Nano', nome: 'HiFiBerry' },
-    // fuori dalla scocca, dietro: l'hub (cavo nella USB-A della Nano) con la chiavetta Wi-Fi infilata
-    { pezzo: 'hub', x: 100, y: -62, z: 0, fuori: true, nome: 'Hub USB' },
-    { pezzo: 'wifi', x: 60, y: -49.5, z: 3.5, rz: -90, fuori: true, nome: 'Chiavetta Wi-Fi' },
+    ...disposizione.comandi.filter(v => !['HiFiBerry', 'Nano', 'CM4', 'Dissipatore', 'USB-A doppia'].includes(v.nome))
+      .map(v => v.pezzo === 'pot' ? { ...v, rz: 180 } : v),        // piedini dei pot verso il retro: davanti, sotto, ci sono le RCA
+    { pezzo: 'tasto_aux', sopraForo: 'Aux 1', scostamento: -2, nome: 'Tasto Aux 1' },
+    { pezzo: 'tasto_aux', sopraForo: 'Aux 2', scostamento: -2, nome: 'Tasto Aux 2' },
+    { pezzo: 'basetta_aux', x: 36, y: 40, z: ALT_PROT - 2 - 7 - 1.6 - 2.5, nome: 'Basetta Aux' },
+    { pezzo: 'mf_pannello', x: TAGLIO ? BX : MFX, y: MFY, z: zMF, nome: 'Scheda pannello' },
+    { pezzo: 'pico_p', x: +(BX + cx(6.5) - 10.5).toFixed(2), y: +(MFY + ry(1) - 1.6).toFixed(2), z: zSu, rz: 90, nome: 'Pico pannello' },
+    { pezzo: 'mux', x: +(BX + cx(3) - 6.35).toFixed(2), y: +(MFY + ry(28) - 13.95).toFixed(2), z: zSu, nome: '74HC4051' },
+    { pezzo: 'opto', x: +(BX + cx(9.5) - 5).toFixed(2), y: +(MFY + ry(24.5) - 4).toFixed(2), z: zSu, nome: '6N138' },
+    { pezzo: 'hifi_rca', x: HX, y: HY, z: zHifiBase + 10 - 8.5, nome: 'HiFiBerry' },
+    { pezzo: 'dissipatore', x: NX + 20 - 8.5, y: NY + 27.5 - 8.5, z: zDiss, nome: 'Dissipatore' },
+    { pezzo: 'cm4', x: NX, y: NY, z: zCM4, rz: 90, su: 'Dissipatore', nome: 'CM4' },
+    { pezzo: 'nano', x: NX, y: NY, z: zNano, rz: 90, su: 'CM4', nome: 'Nano' },
+    { pezzo: 'pettine_nano', x: NX + 17.4, y: NY + 2, z: zNano + 1.6, nome: 'Pettine Nano' },
+    ...dist('distanziale8', 'Distanziale CM4', zSu, angoli(NX, NY, 40, 55)),
+    ...(TAGLIO ? [] : dist('distanziale', 'Distanziale HiFiBerry', zSu, hifiFori)),
+    { pezzo: 'spina_hub', x: NX + 31.2 - 8, y: NY + 55, z: zNano + 0.8, nome: 'Spina hub' },
+    { pezzo: 'hub', x: 112, y: -62, z: 0, fuori: true, nome: 'Hub USB' },
+    { pezzo: 'wifi', x: 72, y: -49.5, z: 3.5, rz: -90, fuori: true, nome: 'Chiavetta Wi-Fi' },
   ];
+  // Niente staffe: encoder, potenziometri e jack hanno il loro dado, gli schermi 4 viti. Restano solo le colonnine.
   sostegni.comandi_prot = [
-    // niente rialzi sotto i pezzi del retro (sotto c'è la scheda coi cavetti): li tiene il dado sulla parete
-    ...sostegni.comandi.filter(v => v.tipo !== 'blocco'),
+    ...[['Colonnina Aux 1', 41], ['Colonnina Aux 2', 65.5]].map(([nome, x]) => ({ tipo: 'colonnina', pos: [x, 46], nome, attacco: 'coperchio', unito: true, param: { d: 6, foro: 2.2, h: 7 } })),
     { tipo: 'colonnine', sotto: 'Scheda pannello', nome: 'Colonnina scheda pannello', unito: true, param: { d: 6, foro: 2.2 } },
+    ...(TAGLIO ? hifiFori.map(([x, y], i) => ({ tipo: 'colonnina', pos: [x, y], nome: `Colonnina HiFiBerry ${i + 1}`, attacco: 'fondo', unito: true, param: { d: 6, foro: 2.2, h: 10 } })) : []),
   ];
   // Modulo tasti: millefori intera sotto i 24 pulsanti (tasti dove sono in BASE, da x 6: a destra resta coperchio
   // vuoto); la scheda appoggia sul ripiano, grande quanto lei. Pico tasti sotto la scheda su un rialzo di 5, con la
@@ -334,13 +392,8 @@ window.DATI_MAIOLICA = (function () {
     Object.assign(s.guscio, { larg: LARG_PROT, prof: PROF_PROT }); Object.assign(s.fondo, { larg: LARG_PROT, prof: PROF_PROT });
     if (base === 'comandi') {
       s.guscio.alt = ALT_PROT;
-      s.fori = [...s.fori.filter(f => f.faccia === 'coperchio'), ...JSON.parse(JSON.stringify(retroProt))];
-      s.promemoria = 'Cavi (solo promemoria): piattina HiFiBerry con i fili B4 saldati (5V, 3V3, GND x2, GPIO2/3, GPIO18-21); '
-        + 'fili da OLED, encoder, pot e Aux ai pettini della scheda pannello (righe B, M, O, Q e colonne 18, 34, 37: 20 mm liberi sopra); '
-        + 'fili dei jack (Pedale, In, Out) e dei minijack MIDI alla scheda pannello, passando sopra i cavetti. '
-        + 'Pila: dissipatore, CM4, Nano e HiFiBerry su 4 distanziali dalla millefori (circa 14 fino alla Nano, stima). '
-        + 'USB, tutte da fuori senza prolunghe: alimentatore → USB-C della Nano (fianco destro); hub (fuori) → USB-A della Nano (retro, a destra); '
-        + 'hub → Pico pannello (micro-USB, fianco sinistro), modulo tasti (micro-USB sul suo retro), chiavetta Wi-Fi (infilata nell\'hub).';
+      s.fori = [...s.fori.filter(f => f.faccia === 'coperchio'), ...vitiOled, ...JSON.parse(JSON.stringify(retroProt))];
+      s.promemoria = PROMEMORIA;
     } else {
       const f = s.fori.find(x => x.nome === 'Micro-USB Pico');
       Object.assign(f, { larg: 12, alt: 8, raggio: 1.5, segue: 'Pico tasti' }); // passa la spina del cavo (stima), segue il Pico
@@ -355,10 +408,10 @@ window.DATI_MAIOLICA = (function () {
   // ---------- Progetti pronti (riquadro «Nuovo» e scheda Scocca) ----------
   const progetti = [
     { id: 'base', nome: 'MAIOLICA BASE', scocche: ['comandi', 'tasti'], spiega: 'lo strumento: due moduli coi pezzi al loro posto' },
-    { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo con le millefori intere (moduli 158 x 104): scheda pannello e pila del computer nel modulo comandi (alto 56), hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
+    { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo (moduli 158 x 104): modulo comandi basso (alto ' + ALT_PROT + ') con computer e HiFiBerry affiancati, prese solo sul retro, niente staffe; basetta tasti millefori intera; hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
   ];
 
-  return { scocche, libreria, disposizione, sostegni, progetti };
+  return { scocche, libreria, disposizione, sostegni, progetti, libPrima5 };
 })();
 /* ===================== FINE DEI DATI ===================== */
 </script>
@@ -631,8 +684,9 @@ function vistaPredefinita() {
   return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true };
 }
 
-const VERSIONE = 4; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
-                    // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera)
+const VERSIONE = 5; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+                    // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
+                    // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi)
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -2083,6 +2137,7 @@ function sistemaStato(o) {
   if ((o.versione || 1) < 2) aggiornaVersione2(o);
   if ((o.versione || 1) < 3) aggiornaVersione3(o);
   if ((o.versione || 1) < 4) aggiornaVersione4(o);
+  if ((o.versione || 1) < 5) aggiornaVersione5(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2166,6 +2221,20 @@ function aggiornaVersione4(o) {
   if (parti.length) avvisa(`Libreria versione 4 (millefori intere, niente prolunghe USB-A): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati`
     + (cambiati.some(c => /Scheda pannello|Basetta tasti/.test(c)) ? ': la scheda pannello e la basetta tasti ora sono millefori intere 150 x 90 e in una scocca vecchia possono uscire o toccare (rosse)' : '')
     + '. Per il PROT nuovo: «Nuovo» → MAIOLICA PROT.');
+}
+// versione 5 (21/12/2026): i campi della versione 4 che cambiano li dà il blocco dei dati (libPrima5)
+function aggiornaVersione5(o) {
+  const forme = () => Object.fromEntries(o.libreria.map(l => [l.id, firmaCampo(l.forme)]));
+  const f0 = forme();
+  const { parti } = allineaLibreria(o, window.DATI_MAIOLICA.libPrima5);
+  // un foro che segue un pezzo la cui forma è cambiata si sposterebbe (la bocca della presa è altrove):
+  // si stacca dal pezzo e resta dov'era
+  const f1 = forme(), mossi = new Set(o.pezzi.filter(p => p.lib && f0[p.lib] !== f1[p.lib]).map(p => p.id)), staccati = [];
+  for (const s of o.scocche) for (const f of s.fori) if (f.segue && mossi.has(f.segue)) { f.segue = null; staccati.push(f.nome); }
+  o.versione = 5;
+  if (parti.length) avvisa(`Libreria versione 5 (modulo comandi PROT basso): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati: `
+    + 'la Nano ha le prese su due lati corti opposti, HiFiBerry e scheda pannello hanno forme nuove e in una scocca vecchia possono toccare (rosse).'
+    + (staccati.length ? ` Restano dov'erano, ma non seguono più il loro pezzo: ${staccati.join(', ')}.` : '') + ' Per il PROT nuovo: «Nuovo» → MAIOLICA PROT.');
 }
 let avvisoCaricamento = null;
 

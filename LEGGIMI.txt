@@ -107,8 +107,9 @@ Il riquadro «Nuovo» (vedi APERTURA) offre:
                  loro posto. L'unico pezzo USB è la «USB-A doppia» (presa
                  doppia impilata saldata sulla scheda pannello, fase 1) nel
                  foro «USB 1 / USB 2», che non cambia.
-  MAIOLICA PROT  la scocca del prototipo (fase 0) con le millefori intere,
-                 tutti i pezzi al loro posto, senza urti. BASE non cambia.
+  MAIOLICA PROT  la scocca del prototipo (fase 0): modulo comandi basso,
+                 basetta tasti millefori intera, tutti i pezzi al loro
+                 posto, senza urti. BASE non cambia.
                  In più rispetto a BASE:
                    - 0,4 mm di gioco su tutti i fori (diametro, larghezza,
                      altezza): le stampanti li fanno un po' stretti;
@@ -119,38 +120,50 @@ Scegliere un progetto pronto fa una copia nuova, non collegata a niente: i
 modelli non cambiano mai.
 
   I due moduli PROT sono larghi 158 e profondi 104: millefori intera 150 x 90
-  + 2 di parete + 3/5 di colonnine per lato; 104 è la profondità minima per
-  avere almeno 4 viti per modulo (con 100 non c'è posto per le colonnine
-  davanti e dietro alla scheda).
+  (basetta tasti) + 2 di parete + 3/5 di colonnine per lato; 104 è la
+  profondità minima per avere almeno 4 viti per modulo.
 
-  Modulo comandi PROT: alto 56 (BASE 32). È l'altezza minima con 2 mm
-  d'aria, arrotondata al mm: comandano le prese RCA della HiFiBerry (in cima
-  a 51,2) e l'accensione sotto l'OLED 2.
-    - Sul fondo, su colonnine da 5, la scheda pannello (millefori intera,
-      righe A verso il retro): Pico 2 colonne 3-22 righe D-K (micro-USB verso
-      il fianco sinistro), 74HC4051 colonne 27-31 righe B-L, 6N138 colonne
-      28-31 righe Q-T. Sopra i pettini (righe B, M, O, Q; colonne 18, 34,
-      37) 20 mm liberi per i cavetti.
-    - Dietro a destra, sopra la parte vuota della millefori, la pila su
-      distanziali: dal basso 3 mm d'aria (stima), dissipatore, CM4, Nano
-      (girata: USB-A verso il retro, USB-C verso il fianco destro), 12 mm
-      di connettore, HiFiBerry con le RCA. La HiFiBerry è più grande della
-      Nano e sporge verso l'interno: da verificare sul pezzo vero.
-    - Retro, da sinistra (u = dal bordo sinistro, tutti a z 37,5, sopra la
-      scheda e i cavetti): Pedale 18,5, In 32,5, Out 46,5 (Ø 9,5), MIDI in
-      65, MIDI out 74,4 (Ø 6), Accensione 87,2 (Ø 12).
-    - Tre aperture per la plastica delle spine (stima, seguono il pezzo):
-        USB-A Nano      retro, u 123, z 27,1, 18 x 11  (cavo dell'hub)
-        USB-C Nano      fianco destro, u 46,5 dal retro, z 25,2, 14 x 9
-                        (alimentatore)
-        Micro-USB Pico  fianco sinistro, u 26,5 dal retro, z 19,6, 14 x 9
-                        (cavo all'hub)
-    - Hub USB e chiavetta Wi-Fi stanno fuori dalla scocca, apposta (la
-      chiavetta infilata nell'hub). Niente prolunghe: tutte le spine USB
-      entrano da fuori.
-    - Viti del fondo: 5 (retro a sinistra, retro al centro tra Out e MIDI
-      in, davanti a sinistra, al centro e a destra): sopra il resto del retro
-      ci sono gli OLED, a destra la pila.
+  Modulo comandi PROT (versione 5): 158 x 104 x 37 (BASE 32). Prese solo
+  sul retro, niente staffe: encoder, pot, jack, minijack e accensione si
+  fissano col loro dado, gli schermi con 4 viti M2,5 passanti (interasse 27,
+  stima). Tutto su un piano solo:
+    - Dietro, da sinistra (u = dal bordo sinistro, z = altezza del centro):
+        Pedale      u 19     z 18   Ø 9,5
+        In          u 33,6   z 18   Ø 9,5
+        Out         u 48,2   z 18   Ø 9,5
+        MIDI in     u 60     z 18   Ø 6
+        MIDI out    u 69,4   z 18   Ø 6
+        Accensione  u 82,8   z 18   Ø 12
+        Micro-USB Pico pannello  u 102,2  z 18,6  14 x 9  (cavo dall'hub)
+        USB-C Nano               u 122,6  z 23,8  14 x 9  (alimentatore)
+        Tacca cavo hub           u 138    z 4     6 x 6, aperta verso il
+                                 basso: il cavo si appoggia a scocca aperta
+                                 e il fondo la chiude.
+      Le due aperture USB seguono il loro pezzo (u e z li dà la presa).
+      Tutti i fori hanno in più 0,4 mm di gioco.
+    - Davanti a sinistra la HiFiBerry, sul fondo su 4 colonnine da 10 (unite
+      al fondo), RCA verso il davanti (non si dissaldano). È collegata alla
+      Nano da 10 fili saldati, non impilata.
+    - A destra la scheda pannello: un pezzo di millefori da 67 x 90 (27
+      colonne, un taglio solo) su colonnine da 4. Pico 2 in piedi sul bordo
+      del retro (colonne 3-10, righe 1-20, micro-USB contro il retro),
+      74HC4051 colonne 1-5 righe 23-33, 6N138 colonne 8-11 righe 23-26,
+      resistenze davanti al 6N138, pettini nella colonna 1 e nelle colonne
+      13-19 (20 mm liberi sopra per i cavetti). Colonne contate dal bordo
+      sinistro del pezzo da 67.
+    - Sopra la scheda, dietro a destra: dissipatore, CM4 e Nano su 4
+      distanziali da 8 nei fori del CM4 (la Nano non ne ha). Nano con la
+      USB-C contro il retro e la USB-A verso il davanti: nell'angolo la spina
+      del cavo dell'hub.
+    - Sotto il coperchio i comandi dove sono in BASE; i due pulsanti Aux su
+      una basetta 50 x 12 (ritaglio di millefori) avvitata a 2 colonnine che
+      scendono dal coperchio, coi tasti Aux stampati 9,4 x 9,4 nei fori.
+    - Hub USB e chiavetta Wi-Fi fuori dalla scocca, apposta.
+    - Viti del fondo: 5 (ai due angoli del retro, davanti a sinistra, al
+      centro e a destra).
+    - Nel blocco dei dati, TAGLIO = false tiene la millefori intera anche
+      sotto la HiFiBerry (che sale su distanziali da 10): stesse posizioni,
+      alto 43.
   Nella scheda «Scocca» c'è il promemoria dei cavi.
 
   Modulo tasti PROT: alto 32 come BASE. Basetta tasti (millefori intera)
@@ -162,8 +175,8 @@ modelli non cambiano mai.
 Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
 In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
 pezzi e i sostegni di MAIOLICA PROT che non ci sono (per nome: scheda
-pannello, Pico, 74HC4051, 6N138, pila, HiFiBerry, aperture USB, basetta
-tasti...) senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua
+pannello, Pico, 74HC4051, 6N138, Nano, HiFiBerry, basetta Aux, viti
+degli schermi, aperture USB, basetta tasti...) senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua
 scocca è più piccola, i pezzi nuovi possono venire rossi: il messaggio lo
 dice. Per avere tutto il nuovo PROT: «Nuovo» → MAIOLICA PROT.
 
@@ -175,6 +188,12 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
   - versione 4 (21/12/2026): millefori intere (scheda pannello e basetta
     tasti 150 x 90), HiFiBerry con le RCA e USB-A doppia nuove, USB-A
     singola e USB-C «non servono» più, note nuove.
+  - versione 5 (21/12/2026): Nano corretta (USB-C e USB-A su due lati
+    corti opposti), HiFiBerry dalla foto (alta 2 cm, RCA e ingresso 3,5),
+    scheda pannello tagliata 67 x 90, pezzi nuovi (basetta e tasti Aux,
+    spina hub, pettine Nano, distanziali da 8). Un foro che seguiva un pezzo
+    con la forma cambiata (le prese della Nano) resta dov'era e non lo segue
+    più: il messaggio lo dice.
   Cambia solo la libreria, e un campo cambia solo se era ancora quello di
   prima: quello che hai cambiato tu resta (il messaggio lo elenca). Scocche,
   fori e pezzi non si spostano: in una scocca vecchia la scheda pannello e
