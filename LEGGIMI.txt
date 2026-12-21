@@ -74,6 +74,52 @@ aperto col doppio clic. Il browser e il file JSON restano il ripiego.
 Per la pagina su GitHub Pages: in Firebase, Authentication > Impostazioni >
 Domini autorizzati deve esserci riccardobarboni-collab.github.io.
 
+PROGETTI PRONTI: MAIOLICA BASE E MAIOLICA PROT
+---------------------------------------------
+«Ricomincia» chiede da quale progetto ripartire (Ctrl+Z torna a prima):
+  MAIOLICA BASE  lo strumento: modulo comandi e modulo tasti coi pezzi al
+                 loro posto (le cuffie non ci sono più: tolti foro, minijack,
+                 rialzo e modulo TDA1308)
+  MAIOLICA PROT  la scocca del prototipo, da stampare per provare i pezzi
+                 veri: come BASE, più
+                   - 0,4 mm di gioco su tutti i fori (diametro, larghezza,
+                     altezza): le stampanti li fanno un po' stretti;
+                   - fondo avvitato: colonnine Ø 7 unite al guscio (foro 2,2
+                     per vite M2,5 autofilettante, alte 28 = fino al fondo) e
+                     fori Ø 2,8 nel fondo che seguono le colonnine. Comandi:
+                     3 viti (angoli davanti e centro del retro: negli angoli
+                     del retro ci sono jack e USB). Tasti: 4 viti agli angoli.
+                 Se cambi l'altezza della scocca, rifai l'altezza delle
+                 colonnine (h = altezza - coperchio - fondo).
+Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
+Un progetto salvato prima del 21/12/2026 si aggiorna da solo all'apertura:
+via le cuffie e fori collegati ai loro pezzi (un messaggio dice quanti).
+
+FORI COLLEGATI AI PEZZI
+-----------------------
+Ogni foro segue il pezzo che lo fora (colonna «Segue» nella tabella Fori):
+spostando o ruotando il pezzo il foro va con lui, e trascinando il foro (o
+con le frecce) si sposta il pezzo. Sul coperchio il foro segue l'albero
+(encoder, potenziometri) o il centro (pulsanti, OLED); sulle pareti la
+boccola (jack, minijack). Pomelli e piastrelle, che stanno sopra il
+coperchio, seguono il foro: muovendo un potenziometro si muovono foro e
+pomello insieme.
+  - Tabella Fori: «Collega i fori ai pezzi» collega i fori liberi che hanno
+    un pezzo dentro.
+  - Foro selezionato: «Collega al pezzo che lo fora», oppure «Segue il
+    pezzo» = — per staccarlo.
+  - Pezzo selezionato: «Collega ai fori» e «Sgancia».
+  - «Contro la parete» collega il pezzo al foro in cui ha messo la boccola.
+Un pezzo bloccato tiene fermo anche il suo foro.
+
+TEXTURE
+-------
+Scheda «Scocca», «Texture (JPG o PNG)»: «Scegli immagine…» per il guscio e
+per il fondo. L'immagine si stende su tutte le facce a riquadri del lato
+«Riquadro» (mm) e si salva nel progetto (ridotta a 512 px, circa 50-100 kB).
+«Su tutte» la mette sulla stessa parte di tutte le scocche, «Togli» la
+toglie. Serve per vedere: lo STL non cambia.
+
 SELEZIONE DI PIÙ OGGETTI
 ------------------------
 Maiusc + clic (o Ctrl + clic) aggiunge o toglie un oggetto dalla selezione:
@@ -87,7 +133,7 @@ Con più oggetti selezionati:
   - trascinando uno dei fori selezionati si sposta tutto;
   - Canc o «Elimina tutti» li elimina (Ctrl+Z li riporta).
 I pezzi appesi al coperchio non cambiano altezza, i fori restano sulla loro
-faccia, i pezzi bloccati e i fori che seguono un pezzo restano fermi.
+faccia, i pezzi bloccati restano fermi; un foro collegato sposta il suo pezzo.
 A destra l'elenco: clic su una riga sceglie solo quella, ✕ la toglie.
 
 LIBRERIA
