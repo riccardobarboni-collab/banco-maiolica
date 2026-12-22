@@ -148,11 +148,33 @@ Il riquadro «Nuovo» (vedi APERTURA) offre:
 Scegliere un progetto pronto fa una copia nuova, non collegata a niente: i
 modelli non cambiano mai.
 
+  Comandi sul coperchio (versione 7, uguali in BASE e PROT): 4 colonne.
+    in alto    OLED 1 (menu / info), OLED 2 (parametri della pagina), Aux
+    in mezzo   Encoder 1 (menu), Encoder 2 (cella), Volume (potenziometro),
+               Encoder 3 (pagina della cella)
+    in basso   Manopola 1, 2, 3, 4
+  Centri dei fori (x dal bordo sinistro, y dal retro, mm):
+                                       BASE                   PROT
+    OLED 1, OLED 2             x  30,5 · 71,5            44,5 · 85,5     y 20
+    Aux                        x  107                    121             y 20
+    Encoder 1, 2, Volume,
+    Encoder 3                  x  23 · 51 · 79 · 107     37 · 65 · 93 · 121   y 50
+    Manopola 1-4               x  23 · 51 · 79 · 107     37 · 65 · 93 · 121   y 80
+  PROT è più larga: i comandi si spostano tutti insieme di 14 (costante DX nel
+  blocco dei dati) e stanno al centro. Solo nella scocca alta 37 (TAGLIO true,
+  CAVETTI false) DX è 0, come in BASE: al centro toccherebbero.
+  Riga «Comando»: scegliendo un comando o il suo foro, a destra compaiono
+  sigla, funzione e piedino del Pico (per esempio «Comando ENC_PAGINA: …»).
+  In un modulo salvato prima, con Aux 1 e Aux 2, la riga non compare.
+  Cosa fa ogni comando e come arriva al codice: COMANDI.md (nel repository
+  organelle-patches, cartella maiolica); la tabella «comandi» nei dati del
+  Banco ne è la copia breve: se cambia una, si cambia anche l'altra.
+
   I due moduli PROT sono larghi 158 e profondi 104: millefori intera 150 x 90
   (basetta tasti) + 2 di parete + 3/5 di colonnine per lato; 104 è la
   profondità minima per avere almeno 4 viti per modulo.
 
-  Modulo comandi PROT (versione 6): 158 x 104 x 43 (BASE 32). Prese solo
+  Modulo comandi PROT (versione 7): 158 x 104 x 43 (BASE 32). Prese solo
   sul retro, niente staffe: encoder, pot, jack, minijack e accensione si
   fissano col loro dado, gli schermi con 4 viti M2,5 passanti (interasse 27,
   stima). Tutto su un piano solo:
@@ -186,9 +208,10 @@ modelli non cambiano mai.
       distanziali da 8 nei fori del CM4 (la Nano non ne ha). Nano con la
       USB-C contro il retro e la USB-A verso il davanti: nell'angolo la spina
       del cavo dell'hub.
-    - Sotto il coperchio i comandi dove sono in BASE; i due pulsanti Aux su
-      una basetta 50 x 12 (ritaglio di millefori) avvitata a 2 colonnine che
-      scendono dal coperchio, coi tasti Aux stampati 9,4 x 9,4 nei fori.
+    - Sotto il coperchio i comandi (posizioni qui sopra); il pulsante Aux,
+      uno solo, su una basetta 12 x 22 (ritaglio di millefori) avvitata a 2
+      colonnine che scendono dal coperchio, una dietro e una davanti al
+      pulsante (interasse 16), col tasto Aux stampato 9,4 x 9,4 nel foro.
     - Hub USB e chiavetta Wi-Fi fuori dalla scocca, apposta.
     - Viti del fondo: 5 (ai due angoli del retro, davanti a sinistra, al
       centro e a destra).
@@ -234,6 +257,10 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     infilati (20 mm) invece dei fili saldati (3). In un modulo comandi alto
     37 toccano l'OLED 1 (rossi): per il PROT nuovo, alto 43, «Nuovo» →
     MAIOLICA PROT.
+  - versione 7 (22/12/2026): comandi nuovi: 3 encoder, volume, 4 manopole,
+    un solo Aux. In libreria 3 encoder, 5 pot usati, 5 pomelli, i pomelli
+    per gli encoder e la basetta per un Aux solo. Un modulo comandi già
+    sistemato resta com'è: per i comandi nuovi «Nuovo» → MAIOLICA PROT o BASE.
   Cambia solo la libreria, e un campo cambia solo se era ancora quello di
   prima: quello che hai cambiato tu resta (il messaggio lo elenca). Scocche,
   fori e pezzi non si spostano: in una scocca vecchia la scheda pannello e
@@ -307,10 +334,10 @@ rimette nel fondo o nel guscio (diventano grigi).
 Sostegni di base (già nei preset; in un progetto vecchio: scheda «Scocca»,
 «+ Sostegni di base», che non tocca quelli che ci sono già):
   modulo comandi  un rialzo sotto ogni presa del retro; una staffa che pende
-                  dal coperchio sotto ciascun pulsante Aux (sotto ci sono
-                  HiFiBerry e CM4, una colonna dal fondo non ci passa);
-                  una staffa anche sotto OLED 1-2, Encoder 1-2 e Pot 1-4
-                  (gambe ai lati; sotto gli OLED solo la fascia davanti,
+                  dal coperchio sotto il pulsante Aux (sotto ci sono
+                  accensione e USB-A doppia, una colonna dal fondo non ci
+                  passa); una staffa anche sotto OLED 1-2, Encoder 1-3,
+                  Pot Volume e Pot 1-4 (gambe ai lati; sotto gli OLED solo la fascia davanti,
                   perché dietro ci sono i jack a 1,5 mm)
   modulo tasti    il Ripiano tasti: piano di 2 mm su 8 gambe sotto i 24
                   pulsanti (4 gambe per lato: quella di mezzo cadrebbe sul Pico)
