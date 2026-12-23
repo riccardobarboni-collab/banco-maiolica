@@ -148,33 +148,40 @@ Il riquadro «Nuovo» (vedi APERTURA) offre:
 Scegliere un progetto pronto fa una copia nuova, non collegata a niente: i
 modelli non cambiano mai.
 
-  Comandi sul coperchio (versione 7, uguali in BASE e PROT): 4 colonne.
-    in alto    OLED 1 (menu / info), OLED 2 (parametri della pagina), Aux
+  Comandi sul coperchio (versione 8, uguali in BASE e PROT): 4 colonne.
+    in alto    Shift, OLED 1 (menu / info), OLED 2 (parametri della pagina),
+               Aux
     in mezzo   Encoder 1 (menu), Encoder 2 (cella), Volume (potenziometro),
                Encoder 3 (pagina della cella)
     in basso   Manopola 1, 2, 3, 4
   Centri dei fori (x dal bordo sinistro, y dal retro, mm):
                                        BASE                   PROT
-    OLED 1, OLED 2             x  30,5 · 71,5            44,5 · 85,5     y 20
+    Shift                      x  23                     37              y 20
+    OLED 1, OLED 2             x  46 · 84                60 · 98         y 20
     Aux                        x  107                    121             y 20
     Encoder 1, 2, Volume,
     Encoder 3                  x  23 · 51 · 79 · 107     37 · 65 · 93 · 121   y 50
     Manopola 1-4               x  23 · 51 · 79 · 107     37 · 65 · 93 · 121   y 80
   PROT è più larga: i comandi si spostano tutti insieme di 14 (costante DX nel
   blocco dei dati) e stanno al centro. Solo nella scocca alta 37 (TAGLIO true,
-  CAVETTI false) DX è 0, come in BASE: al centro toccherebbero.
+  CAVETTI false) DX è 0, come in BASE: al centro toccherebbero. Lì la basetta
+  di Shift finisce sopra i jack Pedale e In: i tre jack 6,35 scendono di 2
+  (centro a z 16 invece di 18, costante ZJACK_PROT). Nella 43 non cambia
+  niente.
+  In BASE, sul retro, In sta a u 36 e Out a u 52 (erano 27 e 44): in mezzo ci
+  sta la staffa di Shift. I due OLED hanno una staffa sola.
   Riga «Comando»: scegliendo un comando o il suo foro, a destra compaiono
   sigla, funzione e piedino del Pico (per esempio «Comando ENC_PAGINA: …»).
   In un modulo salvato prima, con Aux 1 e Aux 2, la riga non compare.
-  Cosa fa ogni comando e come arriva al codice: COMANDI.md (nel repository
-  organelle-patches, cartella maiolica); la tabella «comandi» nei dati del
+  Cosa fa ogni comando e come arriva al codice: documenti/COMANDI.md (nel
+  repository maiolica-strumento); la tabella «comandi» nei dati del
   Banco ne è la copia breve: se cambia una, si cambia anche l'altra.
 
   I due moduli PROT sono larghi 158 e profondi 104: millefori intera 150 x 90
   (basetta tasti) + 2 di parete + 3/5 di colonnine per lato; 104 è la
   profondità minima per avere almeno 4 viti per modulo.
 
-  Modulo comandi PROT (versione 7): 158 x 104 x 43 (BASE 32). Prese solo
+  Modulo comandi PROT (versione 8): 158 x 104 x 43 (BASE 32). Prese solo
   sul retro, niente staffe: encoder, pot, jack, minijack e accensione si
   fissano col loro dado, gli schermi con 4 viti M2,5 passanti (interasse 27,
   stima). Tutto su un piano solo:
@@ -208,10 +215,10 @@ modelli non cambiano mai.
       distanziali da 8 nei fori del CM4 (la Nano non ne ha). Nano con la
       USB-C contro il retro e la USB-A verso il davanti: nell'angolo la spina
       del cavo dell'hub.
-    - Sotto il coperchio i comandi (posizioni qui sopra); il pulsante Aux,
-      uno solo, su una basetta 12 x 22 (ritaglio di millefori) avvitata a 2
-      colonnine che scendono dal coperchio, una dietro e una davanti al
-      pulsante (interasse 16), col tasto Aux stampato 9,4 x 9,4 nel foro.
+    - Sotto il coperchio i comandi (posizioni qui sopra); i pulsanti Shift
+      e Aux, ognuno su una basetta 12 x 22 (ritaglio di millefori) avvitata a
+      2 colonnine che scendono dal coperchio, una dietro e una davanti al
+      pulsante (interasse 16), col suo tasto stampato 9,4 x 9,4 nel foro.
     - Hub USB e chiavetta Wi-Fi fuori dalla scocca, apposta.
     - Viti del fondo: 5 (ai due angoli del retro, davanti a sinistra, al
       centro e a destra).
@@ -234,7 +241,7 @@ modelli non cambiano mai.
 Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
 In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
 pezzi e i sostegni di MAIOLICA PROT che non ci sono (per nome: scheda
-pannello, Pico, 74HC4051, 6N138, Nano, HiFiBerry, basetta Aux, viti
+pannello, Pico, 74HC4051, 6N138, Nano, HiFiBerry, basette Shift e Aux, viti
 degli schermi, aperture USB, basetta tasti...) senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua
 scocca è più piccola, i pezzi nuovi possono venire rossi: il messaggio lo
 dice. Per avere tutto il nuovo PROT: «Nuovo» → MAIOLICA PROT.
@@ -261,6 +268,11 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     un solo Aux. In libreria 3 encoder, 5 pot usati, 5 pomelli, i pomelli
     per gli encoder e la basetta per un Aux solo. Un modulo comandi già
     sistemato resta com'è: per i comandi nuovi «Nuovo» → MAIOLICA PROT o BASE.
+  - versione 8 (23/12/2026): pulsante Shift nella prima riga. In libreria 2
+    basette e 2 tasti stampati (Shift e Aux) e la nota dei pulsanti. Un modulo
+    comandi già sistemato resta com'è. «Aggiungi a PROT i pezzi che mancano»
+    su un PROT della versione 7 aggiunge Shift, ma l'OLED 1 è ancora al posto
+    di prima e lo tocca (3 rossi): per la riga nuova «Nuovo» → MAIOLICA PROT.
   Cambia solo la libreria, e un campo cambia solo se era ancora quello di
   prima: quello che hai cambiato tu resta (il messaggio lo elenca). Scocche,
   fori e pezzi non si spostano: in una scocca vecchia la scheda pannello e
@@ -334,11 +346,11 @@ rimette nel fondo o nel guscio (diventano grigi).
 Sostegni di base (già nei preset; in un progetto vecchio: scheda «Scocca»,
 «+ Sostegni di base», che non tocca quelli che ci sono già):
   modulo comandi  un rialzo sotto ogni presa del retro; una staffa che pende
-                  dal coperchio sotto il pulsante Aux (sotto ci sono
-                  accensione e USB-A doppia, una colonna dal fondo non ci
-                  passa); una staffa anche sotto OLED 1-2, Encoder 1-3,
-                  Pot Volume e Pot 1-4 (gambe ai lati; sotto gli OLED solo la fascia davanti,
-                  perché dietro ci sono i jack a 1,5 mm)
+                  dal coperchio sotto i pulsanti Shift e Aux (sotto ci sono
+                  le prese, una colonna dal fondo non ci passa); una staffa
+                  sola per i due OLED (solo la fascia davanti, perché dietro
+                  ci sono i jack a 1,5 mm), una per ogni encoder, per Pot
+                  Volume e per Pot 1-4 (gambe ai lati)
   modulo tasti    il Ripiano tasti: piano di 2 mm su 8 gambe sotto i 24
                   pulsanti (4 gambe per lato: quella di mezzo cadrebbe sul Pico)
 Il Ripiano (anche dalla libreria) regge tanti pezzi: l'altezza segue il più
@@ -383,8 +395,8 @@ PER CHI MODIFICA IL PROGRAMMA
 Si modifica banco_maiolica.html (dati in cima al file); poi si rifà la
 versione senza internet con:
 
-  python maiolica/fai_offline.py
+  python banco/fai_offline.py
 
 Per aggiornare la versione online (dopo un commit):
 
-  python maiolica/pubblica.py "cosa è cambiato"
+  python banco/pubblica.py "cosa è cambiato"
