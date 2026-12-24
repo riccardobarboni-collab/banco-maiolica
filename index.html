@@ -586,7 +586,7 @@ window.DATI_MAIOLICA = (function () {
     <div class="gruppo"><span class="t">File</span>
       <button id="bSalva" title="Ctrl+S. La prima volta sceglie il file (es. in OneDrive); poi ogni modifica si salva lì">Salva</button><button id="bSalvaCome" title="Salva in un altro file e collega quello">Salva come…</button><button id="bApri" title="Apre un progetto JSON e lo collega">Apri</button><span id="statoFile"></span>
       <button id="bCloud" title="Accesso con Google e progetti salvati nel cloud (Firebase)">☁ Cloud</button><span id="statoCloud"></span>
-      <button id="bCsv">CSV fori</button><button id="bPng">PNG</button><button id="bLista">Lista pezzi</button><button id="bStl">STL</button>
+      <button id="bCsv">CSV fori</button><button id="bPng">PNG</button><button id="bLista">Lista pezzi</button><button id="bStl">STL</button><button id="bCarta" title="Le facce delle scocche in piano, in JPG A4 a misura vera: da stampare, ritagliare e piegare">Carta 1:1</button>
       <button id="bReset" title="Riprendi l'ultimo lavoro, apri un file o il cloud, comincia da MAIOLICA BASE, MAIOLICA PROT o da una scocca vuota">Nuovo</button>
       <input type="file" id="fApri" accept=".json,application/json" hidden>
     </div>
@@ -2395,6 +2395,294 @@ function esportaStl() {
   messaggio('STL esportati: guscio, fondo e sostegni di ogni scocca, separati, con i fori e i supporti stampati. Il guscio è fatto di pezzi chiusi che si toccano (coperchio, pareti, angoli): lo slicer li unisce. Coordinate: x come i disegni, y negativa verso il davanti, z in alto.');
 }
 
+/* ======================= CARTA 1:1 =======================
+   Le facce delle scocche in piano, in JPG A4 a misura vera: 300 punti per pollice, scritti anche dentro il file.
+   Si disegna dai dati (guscio, fondo, fori), non dalla vista 3D. Ogni faccia nasce «dritta», come si vede da fuori
+   (il fondo dall'alto); x a destra, y in giù, in mm.
+     modo 'piega'  = le 4 pareti attorno al coperchio (si taglia e si piega) + il fondo a parte
+     modo 'facce'  = le facce una accanto all'altra; quella più grande di un A4 va su più fogli da unire */
+const CARTA = { ppm: 300 / 25.4, bordo: 5, unione: 10, righello: 100, testo: 2.1 };
+const cartaScelta = { quali: 'attiva', modo: 'piega', quote: true, sopra: true };
+const NOMI_FACCIA = { coperchio: 'COPERCHIO', retro: 'RETRO', davanti: 'DAVANTI', sinistra: 'FIANCO SINISTRO', destra: 'FIANCO DESTRO', fondo: 'FONDO' };
+
+function facciaPiana(s, nome) {
+  const G = s.guscio, zb = s.fondo.modo === 'sotto' ? s.fondo.spess : 0;
+  const base = { s, nome, zb: 0, raggio: 0 };
+  if (nome === 'coperchio') return { ...base, w: G.larg, h: G.prof, raggio: G.raggio, vista: 'da sopra', xy: (u, v) => [u, v] };
+  if (nome === 'fondo') { const D = dimFondo(s); return { ...base, w: D.w, h: D.d, raggio: D.r, vista: 'da sopra, a scocca aperta', xy: (u, v) => [u - D.x0, v - D.y0] }; }
+  const w = nome === 'retro' || nome === 'davanti' ? G.larg : G.prof;
+  const specchio = nome === 'retro' || nome === 'destra'; // da fuori, u cresce verso sinistra
+  return { ...base, w, h: G.alt, zb, parete: true, vista: 'da fuori', xy: (u, v) => [specchio ? w - u : u, G.alt - v] };
+}
+// contorno visto da sopra delle forme di un pezzo (anche ruotato): poligoni in coordinate della scocca
+function contorniPezzo(p) {
+  const g = geoPezzo(p), out = [];
+  for (const f of g.L.forme) {
+    if ((f.ruolo || 'corpo') !== 'corpo') continue;
+    const anelli = [];
+    if (f.tipo === 'scatola') anelli.push([0, 1, 2, 3, 4, 5, 6, 7].map(i => new V(f.x + (i & 1 ? f.l : 0), f.y + (i & 2 ? f.p : 0), f.z + (i & 4 ? f.h : 0))));
+    else for (const d of f.tipo === 'tubo' ? [f.d, f.foro] : [f.d]) {
+      const a = new V(...(ASSI[f.asse] || ASSI['+z'])), e1 = Math.abs(a.z) > 0.5 ? new V(1, 0, 0) : new V(0, 0, 1), e2 = new V().crossVectors(a, e1), pt = [];
+      for (let i = 0; i < 72; i++) for (const l of [0, f.lung]) pt.push(new V(f.x, f.y, f.z).addScaledVector(a, l).addScaledVector(e1, Math.cos(i * 5 * DEG) * d / 2).addScaledVector(e2, Math.sin(i * 5 * DEG) * d / 2));
+      anelli.push(pt);
+    }
+    for (const pt of anelli) out.push(involucro(pt.map(q => { const r = q.sub(g.M.c).applyMatrix3(g.R).add(g.centro); return [r.x, r.y]; })));
+  }
+  return out;
+}
+function involucro(pt) {
+  pt.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const meta = l => { const h = []; for (const p of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 1e-9) h.pop(); h.push(p); } h.pop(); return h; };
+  return [...meta(pt), ...meta([...pt].reverse())];
+}
+/* --- penna: c è un contesto 2D in mm; le scritte si disegnano in punti, per non farle arrotondare al browser --- */
+function fontCarta(c, h, forte) { c.font = `${forte ? '700 ' : ''}${h * CARTA.ppm}px Arial, Helvetica, sans-serif`; }
+function lungoCarta(c, t, h, forte) { c.save(); fontCarta(c, h, forte); const w = c.measureText(t).width / CARTA.ppm; c.restore(); return w; }
+function scrivi(c, t, x, y, h, o = {}) {
+  c.save(); c.translate(x, y); if (o.gira) c.rotate(o.gira * DEG);
+  if (o.sfondo) { const w = lungoCarta(c, t, h, o.forte) + 1; c.fillStyle = '#fff'; c.fillRect(-w / 2, -h * 0.55, w, h * 1.1); }
+  c.scale(1 / CARTA.ppm, 1 / CARTA.ppm); fontCarta(c, h, o.forte);
+  c.fillStyle = o.colore || '#000'; c.textAlign = o.allinea || 'left'; c.textBaseline = 'middle'; c.fillText(t, 0, 0); c.restore();
+}
+function tratto(c, spess, colore = '#000', trattini = []) { c.lineWidth = spess; c.strokeStyle = colore; c.setLineDash(trattini); }
+function linea(c, ...p) { c.beginPath(); p.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); }
+function tracciaRett(c, x, y, w, h, r = 0) { c.beginPath(); c.roundRect(x, y, w, h, Math.max(0, Math.min(r || 0, w / 2, h / 2))); }
+// quota: linea coi trattini in fondo e la misura in mezzo; solo orizzontale o verticale
+function quotaCarta(c, x0, y0, x1, y1) {
+  const vert = x0 === x1, k = 1.2;
+  tratto(c, 0.15, '#1f4e9a');
+  linea(c, [x0, y0], [x1, y1]);
+  for (const [x, y] of [[x0, y0], [x1, y1]]) linea(c, vert ? [x - k, y] : [x, y - k], vert ? [x + k, y] : [x, y + k]);
+  scrivi(c, fmt(vert ? y1 - y0 : x1 - x0), (x0 + x1) / 2, (y0 + y1) / 2, 2.8, { allinea: 'center', colore: '#1f4e9a', sfondo: true, gira: vert ? -90 : 0 });
+}
+function righelloCarta(c, x, y, vert) {
+  c.save(); c.translate(x, y); if (vert) { c.rotate(Math.PI / 2); }
+  tratto(c, 0.2); linea(c, [0, 0], [CARTA.righello, 0]);
+  const segno = vert ? 1 : -1; // le tacche verso la scritta
+  for (let i = 0; i <= CARTA.righello; i++) {
+    linea(c, [i, 0], [i, segno * (i % 10 === 0 ? 3 : i % 5 === 0 ? 2.2 : 1.4)]);
+    if (i % 20 === 0) scrivi(c, String(i), i, segno * 4.6, 2.2, { allinea: 'center' });
+  }
+  scrivi(c, 'col righello vero: devono essere 100 mm', 50, segno * 7.6, 2.2, { allinea: 'center', colore: '#444' });
+  c.restore();
+}
+// una faccia dritta con l'angolo in alto a sinistra in (0, 0). pieghe: il lato alto della parete è una piega, non un taglio
+function disegnaFaccia(c, F, { pieghe = false } = {}) {
+  const s = F.s, r = s.guscio.raggio;
+  if (F.parete) {
+    tratto(c, 0.12, '#999', [0.6, 0.9]);
+    if (r > 0.05) { linea(c, [r, 0], [r, F.h]); linea(c, [F.w - r, 0], [F.w - r, F.h]); } // qui comincia la curva dell'angolo
+    if (F.zb) { tratto(c, 0.15, '#777', [2, 0.8]); linea(c, [0, F.h - F.zb], [F.w, F.h - F.zb]); } // sotto: lo spessore del fondo
+    tratto(c, 0.25); linea(c, [0, 0], [0, F.h], [F.w, F.h], [F.w, 0]);
+    tratto(c, 0.25, '#000', pieghe ? [3, 1.5] : []); linea(c, [0, 0], [F.w, 0]);
+  } else if (!pieghe) { tratto(c, 0.25); tracciaRett(c, 0, 0, F.w, F.h, F.raggio); c.stroke(); }
+  else if (F.raggio > 0.05) { // i lati li disegnano le pareti (pieghe): qui solo gli angoli tondi
+    const R = F.raggio; tratto(c, 0.15);
+    for (const [x, y, k] of [[R, R, 2], [F.w - R, R, 3], [F.w - R, F.h - R, 0], [R, F.h - R, 1]]) { c.beginPath(); c.arc(x, y, R, k * Math.PI / 2, (k + 1) * Math.PI / 2); c.stroke(); }
+  }
+  const pezzi = F.nome === 'fondo' ? pezziDi(s).filter(p => eSupporto(p) && dove(p) === 'fondo') : F.nome === 'coperchio' && cartaScelta.sopra ? pezziDi(s).filter(p => p.appeso === 'sopra') : [];
+  tratto(c, 0.15, '#b06a1c', F.nome === 'fondo' ? [] : [1, 0.7]);
+  const contorni = pezzi.flatMap(contorniPezzo);
+  for (const a of contorni) { linea(c, ...[...a, a[0]].map(([x, y]) => F.xy(x, y))); }
+  const fori = s.fori.filter(f => f.faccia === F.nome).map(f => {
+    const [x, y] = F.xy(f.u, f.v), a = f.forma === 'cerchio' ? f.d / 2 : f.larg / 2, b = f.forma === 'cerchio' ? f.d / 2 : f.alt / 2;
+    return { f, x, y, a, b };
+  });
+  c.save(); c.beginPath(); c.rect(0, 0, F.w, F.h - F.zb); c.clip(); // il fondo sotto le pareti non è tagliato dai fori delle pareti
+  for (const { f, x, y, a, b } of fori) {
+    tratto(c, 0.25);
+    if (f.forma === 'cerchio') { c.beginPath(); c.arc(x, y, a, 0, Math.PI * 2); } else tracciaRett(c, x - a, y - b, 2 * a, 2 * b, f.raggio);
+    c.stroke();
+    const k = Math.min(1.5, a, b); tratto(c, 0.12, '#1f4e9a'); linea(c, [x - k, y], [x + k, y]); linea(c, [x, y - k], [x, y + k]);
+  }
+  c.restore();
+  scritteFaccia(c, F, fori, contorni.map(a => { const q = a.map(([x, y]) => F.xy(x, y)), X = q.map(t => t[0]), Y = q.map(t => t[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }));
+}
+// nomi e misure: ogni scritta va nel primo posto libero attorno al suo foro (o dentro, se ci sta)
+function scritteFaccia(c, F, fori, ingombri) {
+  const dentro = fori.map(o => [o.a, o.b]);
+  for (const o of fori) for (const q of ingombri) if (Math.abs((q[0] + q[2]) / 2 - o.x) < 0.5 && Math.abs((q[1] + q[3]) / 2 - o.y) < 0.5) { o.a = Math.max(o.a, (q[2] - q[0]) / 2); o.b = Math.max(o.b, (q[3] - q[1]) / 2); } // il pomello attorno al foro
+  const occupati = fori.map(o => [o.x - o.a - 0.3, o.y - o.b - 0.3, o.x + o.a + 0.3, o.y + o.b + 0.3]).concat(ingombri);
+  if (F.zb) occupati.push([0, F.h - F.zb - 0.2, F.w, F.h]);
+  const libero = (x, y, w, h, salta = -1) => x >= 0.8 && y >= 0.8 && x + w <= F.w - 0.8 && y + h <= F.h - 0.8 && occupati.every((q, i) => i === salta || x >= q[2] || x + w <= q[0] || y >= q[3] || y + h <= q[1]);
+  if (cartaScelta.quote) fori.forEach((o, i) => {
+    const { f, x, y, a, b } = o, mis = f.forma === 'cerchio' ? 'Ø ' + fmt(f.d) : `${fmt(f.larg)} × ${fmt(f.alt)}`, pos = `u ${fmt(f.u)} v ${fmt(f.v)}`, nome = f.nome + (f.provvisorio ? ' *' : '');
+    const parole = nome.split(' '), meta = Math.ceil(parole.length / 2), nomi2 = parole.length > 1 ? [parole.slice(0, meta).join(' '), parole.slice(meta).join(' ')] : [nome];
+    const metti = (righe, h, X, Y, w) => {
+      occupati.push([X, Y, X + w, Y + righe.length * h * 1.12]);
+      righe.forEach((t, j) => scrivi(c, t, X + w / 2, Y + h * 1.12 * (j + 0.5), h, { allinea: 'center', forte: t !== mis && t !== pos, colore: t === pos ? '#1f4e9a' : '#000' }));
+    };
+    // nei fori grandi (tasti, finestre) la scritta sta dentro, sotto la croce
+    for (const k of [1, 0.85, 0.7]) {
+      const t = [nome, mis, pos], h = k * CARTA.testo, w = Math.max(...t.map(q => lungoCarta(c, q, h, q === nome)));
+      if (w < 2 * dentro[i][0] - 1 && t.length * h * 1.12 < dentro[i][1] - 1.9) { metti(t, h, x - w / 2, y + 1.7, w); return; }
+    }
+    for (const [righe, h] of [[[nome, mis, pos], 1], [[...nomi2, mis, pos], 1], [[nome, mis, pos], 0.8], [[...nomi2, mis, pos], 0.8], [[nome, mis], 0.8], [[...nomi2, mis], 0.75], [[mis], 0.75]].map(([t, k]) => [t, k * CARTA.testo])) {
+      const w = Math.max(...righe.map(t => lungoCarta(c, t, h, t !== mis && t !== pos))) + 0.6, H = righe.length * h * 1.12, g = 0.6;
+      const posti = [[x - w / 2, y + b + g], [x - w / 2, y - b - g - H], [x + a + g, y - H / 2], [x - a - g - w, y - H / 2],
+        [x - a, y + b + g], [x + a - w, y + b + g], [x - a, y - b - g - H], [x + a - w, y - b - g - H]];
+      const q = posti.find(([px, py]) => libero(px, py, w, H));
+      if (!q) continue;
+      metti(righe, h, q[0], q[1], w);
+      return;
+    }
+  });
+  // il titolo della faccia, dove c'è posto
+  for (const h of [3, 2.4, 1.9]) {
+    const t1 = NOMI_FACCIA[F.nome], t2 = `${fmt(F.w)} × ${fmt(F.h)} mm · visto ${F.vista}`, w = Math.max(lungoCarta(c, t1, h, true), lungoCarta(c, t2, h * 0.75)) + 1, H = h * 2.2;
+    for (let y = 1.5; y + H < F.h - 1; y += 1) for (let x = 1 + Math.max(1, F.parete ? F.s.guscio.raggio : F.raggio / 2); x + w < F.w - 1; x += 1.5) if (libero(x, y, w, H)) {
+      scrivi(c, t1, x + 0.5, y + h * 0.6, h, { forte: true }); scrivi(c, t2, x + 0.5, y + h * 1.65, h * 0.75, { colore: '#444' }); return;
+    }
+  }
+}
+function titoloCarta(c, s, x, y, w, extra) {
+  const G = s.guscio, righe = [[s.nome, 3.6, true], [`scala 1:1 · ${new Date().toLocaleDateString('it-IT')}`, 2.4], [`esterno ${fmt(G.larg)} × ${fmt(G.prof)} × ${fmt(G.alt)} mm`, 2.4],
+    [`pareti ${fmt(G.pareti)} · coperchio ${fmt(G.coperchio)} · fondo ${fmt(s.fondo.spess)} · angoli R ${fmt(G.raggio)}`, 2.4], ...(cartaScelta.quote ? [[(s.fori.some(f => f.provvisorio) ? '* = foro provvisorio · ' : '') + 'u, v = centro del foro, come nel Banco', 2.2]] : []), ...extra.map(t => [t, 2.2])];
+  for (const [t, h0, forte] of righe) { const h = h0 * Math.min(1, w / lungoCarta(c, t, h0, forte)); scrivi(c, t, x, y + h0 / 2, h, { forte }); y += h0 * 1.35; }
+}
+// pareti attorno al coperchio su un foglio solo; null se non ci sta in un A4
+function foglioPiega(s) {
+  const G = s.guscio, A = G.alt, W = G.larg + 2 * A, H = G.prof + 2 * A, m = CARTA.bordo, striscia = 11;
+  for (const [larg, alt] of [[297, 210], [210, 297]]) for (const vert of [true, false]) {
+    const lx = larg - 2 * m - (vert ? striscia : 0), ly = alt - 2 * m - (vert ? 0 : striscia);
+    if (W > lx || H > ly) continue;
+    const x0 = m + (vert ? striscia : 0) + (lx - W) / 2, y0 = m + (ly - H) / 2, cx = x0 + A, cy = y0 + A;
+    return { s, nome: 'da_piegare', larg, alt, disegna(c) {
+      const metti = (nome, x, y, giri) => { c.save(); c.translate(x, y); c.rotate(giri * Math.PI / 2); disegnaFaccia(c, facciaPiana(s, nome), { pieghe: true }); c.restore(); };
+      metti('coperchio', cx, cy, 0);
+      metti('davanti', cx, cy + G.prof, 0);
+      metti('retro', cx + G.larg, cy, 2);
+      metti('sinistra', cx, cy, 1);
+      metti('destra', cx + G.larg, cy + G.prof, 3);
+      titoloCarta(c, s, m + (vert ? striscia : 0) + 1, m + 1, cx - m - (vert ? striscia : 0) - 4, ['', 'taglia: linee nere continue', 'piega: linee nere tratteggiate', 'grigio: inizio della curva, spessore del fondo']);
+      quotaCarta(c, cx + G.larg + 3, cy + G.prof, cx + G.larg + 3, y0 + H);
+      if (alt - m - (vert ? 0 : striscia) - y0 - H >= 4) quotaCarta(c, cx, y0 + H + 2.5, cx + G.larg, y0 + H + 2.5);
+      if (larg - m - x0 - W >= 4) quotaCarta(c, x0 + W + 2.5, cy, x0 + W + 2.5, cy + G.prof);
+      if (vert) righelloCarta(c, m + 9.5, (alt - CARTA.righello) / 2, true); else righelloCarta(c, (larg - CARTA.righello) / 2, alt - m - 1, false);
+    } };
+  }
+  return null;
+}
+// le facce una accanto all'altra, su quanti fogli servono
+function fogliFacce(s, nomi) {
+  const m = CARTA.bordo, testa = 21, q = 7, fogli = [];
+  const utile = o => o === 'v' ? { larg: 210, alt: 297, w: 210 - 2 * m - q, h: 297 - 2 * m - testa - q } : { larg: 297, alt: 210, w: 297 - 2 * m - q, h: 210 - 2 * m - testa - q };
+  const testata = (c, larg, extra = []) => { titoloCarta(c, s, m + 1, m + 1, larg - 2 * m - CARTA.righello - 8, extra); righelloCarta(c, larg - m - CARTA.righello - 3, m + 13, false); };
+  const sta = (F, o) => F.w <= utile(o).w && F.h <= utile(o).h;
+  const facce = nomi.map(n => facciaPiana(s, n)), normali = facce.filter(F => sta(F, 'v') || sta(F, 'o'));
+  const gruppi = normali.every(F => sta(F, 'v')) ? [['v', normali]] : normali.every(F => sta(F, 'o')) ? [['o', normali]] : [['v', normali.filter(F => sta(F, 'v'))], ['o', normali.filter(F => !sta(F, 'v'))]];
+  for (const [o, lista] of gruppi) {
+    const U = utile(o), aperti = [];
+    for (const F of lista) {
+      let messo = false;
+      for (const P of aperti) {
+        for (const R of P.righe) if (F.h <= R.h && R.x + F.w <= U.w) { P.facce.push([F, R.x, R.y]); R.x += F.w + q; messo = true; break; }
+        if (!messo && P.y + F.h <= U.h) { P.righe.push({ x: F.w + q, y: P.y, h: F.h }); P.facce.push([F, 0, P.y]); P.y += F.h + q; messo = true; }
+        if (messo) break;
+      }
+      if (!messo) aperti.push({ y: F.h + q, righe: [{ x: F.w + q, y: 0, h: F.h }], facce: [[F, 0, 0]] });
+    }
+    for (const P of aperti) fogli.push({ s, nome: P.facce.length === 1 ? P.facce[0][0].nome : 'facce', larg: U.larg, alt: U.alt, disegna(c) {
+      testata(c, U.larg);
+      for (const [F, x, y] of P.facce) {
+        const X = m + x + 1, Y = m + testa + y;
+        c.save(); c.translate(X, Y); disegnaFaccia(c, F); c.restore();
+        quotaCarta(c, X, Y + F.h + 2.5, X + F.w, Y + F.h + 2.5); quotaCarta(c, X + F.w + 2.5, Y, X + F.w + 2.5, Y + F.h);
+      }
+    } });
+  }
+  // troppo grande per un A4: a pezzi, con una fascia in comune da sovrapporre
+  for (const F of facce.filter(F => !normali.includes(F))) {
+    const k = CARTA.unione, conta = o => { const U = utile(o); return [Math.ceil((F.w - k) / (U.w - k)), Math.ceil((F.h - k) / (U.h - k))].map(n => Math.max(1, n)); };
+    const o = conta('v')[0] * conta('v')[1] < conta('o')[0] * conta('o')[1] ? 'v' : 'o', U = utile(o), [nx, ny] = conta(o);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) fogli.push({ s, nome: `${F.nome}_parte_${j * nx + i + 1}`, larg: U.larg, alt: U.alt, disegna(c) {
+      const X = m + 1, Y = m + testa, ox = i * (U.w - k), oy = j * (U.h - k), w = Math.min(U.w, F.w - ox), h = Math.min(U.h, F.h - oy);
+      testata(c, U.larg, [`${NOMI_FACCIA[F.nome].toLowerCase()}, parte ${j * nx + i + 1} di ${nx * ny}: sovrapponi le linee rosse`]);
+      c.save(); c.beginPath(); c.rect(X - 0.5, Y - 0.5, w + 1, h + 1); c.clip(); c.translate(X - ox, Y - oy); disegnaFaccia(c, F); c.restore();
+      tratto(c, 0.2, '#c62828', [2, 1]);
+      for (const x of [i > 0 && k / 2, i < nx - 1 && w - k / 2]) if (x) linea(c, [X + x, Y], [X + x, Y + h]);
+      for (const y of [j > 0 && k / 2, j < ny - 1 && h - k / 2]) if (y) linea(c, [X, Y + y], [X + w, Y + y]);
+    } });
+  }
+  return fogli;
+}
+function fogliCarta(scocche, modo = cartaScelta.modo) {
+  return scocche.flatMap(s => {
+    const uno = modo === 'piega' ? foglioPiega(s) : null;
+    return uno ? [uno, ...fogliFacce(s, ['fondo'])] : fogliFacce(s, FACCE);
+  });
+}
+function telaCarta(foglio) {
+  const t = document.createElement('canvas'), k = CARTA.ppm;
+  t.width = Math.round(foglio.larg * k); t.height = Math.round(foglio.alt * k);
+  const c = t.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, t.width, t.height);
+  c.setTransform(k, 0, 0, k, 0, 0); foglio.disegna(c);
+  return t;
+}
+// il JPG del browser non dice quanto è grande un punto: si scrivono i 300 per pollice nell'intestazione JFIF
+async function jpgCarta(tela) {
+  const b = await new Promise(ok => tela.toBlob(ok, 'image/jpeg', 0.95)), d = new Uint8Array(await b.arrayBuffer());
+  const dpi = [1, 300 >> 8, 300 & 255, 300 >> 8, 300 & 255];
+  if (d[2] === 0xff && d[3] === 0xe0 && d[6] === 0x4a && d[7] === 0x46) { d.set(dpi, 13); return new Blob([d], { type: 'image/jpeg' }); }
+  return new Blob([d.slice(0, 2), new Uint8Array([0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, ...dpi, 0, 0]), d.slice(2)], { type: 'image/jpeg' });
+}
+// la stampa: una pagina A4 per foglio, senza margini, sempre in verticale (i fogli orizzontali si girano)
+function paginaStampa(tele) {
+  const img = tele.map(t => {
+    if (t.width > t.height) { const g = document.createElement('canvas'); g.width = t.height; g.height = t.width; const c = g.getContext('2d'); c.translate(g.width, 0); c.rotate(Math.PI / 2); c.drawImage(t, 0, 0); t = g; }
+    return `<div><img src="${t.toDataURL('image/jpeg', 0.95)}"></div>`;
+  });
+  return `<!DOCTYPE html><title>Banco Maiolica, carta 1:1</title><style>@page{size:210mm 297mm;margin:0}html,body{margin:0}div{width:210mm;height:296.8mm;overflow:hidden;break-after:page}div:last-child{break-after:auto}img{display:block;width:210mm;height:297mm}</style>${img.join('')}`;
+}
+function stampaCarta(tele) {
+  document.getElementById('telaioStampa')?.remove();
+  const f = el('iframe', { id: 'telaioStampa', style: 'position:fixed;left:-9999px;width:210mm;height:297mm;border:0' });
+  f.onload = async () => { await Promise.all([...f.contentDocument.images].map(i => i.decode().catch(() => { }))); f.contentWindow.focus(); f.contentWindow.print(); };
+  f.srcdoc = paginaStampa(tele); document.body.append(f);
+}
+// copia rimpicciolita a metà per volta: le linee sottili restano visibili
+function anteprimaCarta(t) {
+  const larg = t.width > t.height ? 560 : 396, punti = larg * Math.min(2, window.devicePixelRatio || 1);
+  while (t.width > punti) {
+    const f = Math.max(0.5, punti / t.width), g = document.createElement('canvas'); g.width = Math.round(t.width * f); g.height = Math.round(t.height * f);
+    const c = g.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(t, 0, 0, g.width, g.height); t = g;
+  }
+  t.style.cssText = `background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.35);width:${larg}px;max-width:100%;height:auto`;
+  return t;
+}
+function finestraCarta() {
+  document.getElementById('finCarta')?.remove();
+  if (!S.scocche.length) { messaggio(VUOTO + ' Non c\'è niente da mettere su carta.'); return; }
+  const chiudi = () => d.remove(), O = cartaScelta;
+  if (O.quali !== 'attiva' && O.quali !== 'tutte' && !scocca(O.quali)) O.quali = 'attiva';
+  let fogli = [], tele = [];
+  const vista = el('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#e9e6df;padding:10px;margin:8px 0;max-height:56vh;overflow:auto;align-items:flex-start' }), nota = el('div', { class: 'tenue' });
+  const rifai = () => {
+    const quali = O.quali === 'tutte' ? S.scocche : [scocca(O.quali) || attiva()];
+    fogli = fogliCarta(quali); tele = fogli.map(telaCarta);
+    vista.replaceChildren(...tele.map(anteprimaCarta));
+    const grandi = O.modo === 'piega' ? quali.filter(s => !foglioPiega(s)).map(s => `«${s.nome}»`) : [];
+    nota.textContent = `${fogli.length} ${fogli.length === 1 ? 'foglio' : 'fogli'} A4 a 300 punti per pollice.` + (grandi.length ? ` ${grandi.join(' e ')} da piegare non sta in un A4: esce a facce separate.` : '');
+  };
+  const scelta = (chiave, testo, title) => el('label', { title, style: 'margin-right:14px' }, el('input', { type: 'checkbox', checked: O[chiave], onchange: e => { O[chiave] = e.target.checked; rifai(); } }), ' ' + testo);
+  const menu = (chiave, voci) => el('select', { onchange: e => { O[chiave] = e.target.value; rifai(); } }, voci.map(([v, t]) => el('option', { value: v, selected: O[chiave] === v }, t)));
+  const salvaJpg = async () => {
+    const jpg = await Promise.all(tele.map(jpgCarta)); // prima tutti pronti, poi scaricati insieme come gli STL
+    jpg.forEach((b, i) => scarica(`carta_${nomeFile(fogli[i].s.nome)}_${i + 1}_${fogli[i].nome}.jpg`, b));
+    messaggio(`${fogli.length} JPG a misura vera. Stampali in A4 al 100% («dimensioni effettive», mai «adatta alla pagina»), poi controlla che il righello sul foglio misuri 100 mm.`);
+  };
+  const d = el('div', { id: 'finCarta', class: 'velo', onclick: e => { if (e.target === d) chiudi(); } }, el('div', { class: 'finestra', style: 'border-color:var(--blu);max-width:1020px;width:92vw' },
+    el('h3', {}, 'Scocche su carta, scala 1:1'),
+    el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center' },
+      menu('quali', [['attiva', `Modulo attivo (${attiva().nome})`], ...S.scocche.filter(s => s !== attiva()).map(s => [s.id, s.nome]), ...(S.scocche.length > 1 ? [['tutte', 'Tutti i moduli']] : [])]),
+      menu('modo', [['piega', 'Da piegare (pareti attorno al coperchio)'], ['facce', 'Facce separate']]),
+      el('span', {}, scelta('quote', 'nomi e misure dei fori'), scelta('sopra', 'pomelli e tasti (tratteggiati)', 'Il contorno di ciò che sta sopra il coperchio'))),
+    vista, nota,
+    el('div', { class: 'tenue' }, 'Stampa al 100% (dimensioni effettive), senza «adatta alla pagina». Poi misura il righello sul foglio: se non è 100 mm, la stampante ha cambiato la scala.'),
+    bottoni(btn('Scarica JPG', salvaJpg), btn('Stampa…', () => stampaCarta(tele), { title: 'Stampa direttamente da qui, già in A4 senza margini' }), btn('Chiudi', chiudi, { class: 'piccolo' }))));
+  document.body.append(d); rifai();
+}
+
 /* ======================= PANNELLI ======================= */
 function el(tag, attr = {}, ...figli) {
   const e = document.createElement(tag);
@@ -3448,6 +3736,7 @@ document.getElementById('bCsv').onclick = esportaCsvFori;
 document.getElementById('bPng').onclick = esportaPng;
 document.getElementById('bLista').onclick = esportaLista;
 document.getElementById('bStl').onclick = esportaStl;
+document.getElementById('bCarta').onclick = finestraCarta;
 
 /* ======================= CLAUDE: COPIA E INCOLLA =======================
    «Copia per Claude»: un testo corto del modulo attivo (ingombri dei pezzi, fori, urti, selezione); nei progetti
@@ -4074,7 +4363,7 @@ mostraCloud();
 (function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
 
 // per le prove dalla console
-window.banco = { testoPerClaude, leggiComandi, provaComandi, applicaComandi, finestraIncolla, copiaPerClaude, get storia() { return storia; }, lascia, nuovoDa, riprendi, finestraInizio, salvaLocale, get lavoro() { return lavoro; }, get fileRicordato() { return fileRicordato; }, set fileRicordato(h) { fileRicordato = h; }, riapriFile, apriHandle, cloud, puntoAsse, selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase };
+window.banco = { finestraCarta, facciaPiana, fogliCarta, telaCarta, jpgCarta, paginaStampa, cartaScelta, testoPerClaude, leggiComandi, provaComandi, applicaComandi, finestraIncolla, copiaPerClaude, get storia() { return storia; }, lascia, nuovoDa, riprendi, finestraInizio, salvaLocale, get lavoro() { return lavoro; }, get fileRicordato() { return fileRicordato; }, set fileRicordato(h) { fileRicordato = h; }, riapriFile, apriHandle, cloud, puntoAsse, selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase };
 </script>
 </body>
 </html>

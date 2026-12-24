@@ -306,6 +306,25 @@ per il fondo. L'immagine si stende su tutte le facce a riquadri del lato
 «Su tutte» la mette sulla stessa parte di tutte le scocche, «Togli» la
 toglie. Serve per vedere: lo STL non cambia.
 
+CARTA 1:1 (JPG A4 DA STAMPARE)
+------------------------------
+«Carta 1:1» (barra, gruppo File) mette le scocche in piano su fogli A4 a
+misura vera, per provarle su carta prima della stampa 3D. Si sceglie:
+  - il modulo attivo, un altro o tutti;
+  - «Da piegare»: le 4 pareti attorno al coperchio, si ritaglia e si piega;
+    il fondo su un foglio suo. Se non sta in un A4 esce a facce separate;
+  - «Facce separate»: una accanto all'altra. Una faccia più grande di un A4
+    va su più fogli, da unire sovrapponendo le linee rosse;
+  - nomi e misure dei fori (u, v = quelli della tabella Fori; * = foro
+    provvisorio) e contorno di pomelli e tasti, sì o no.
+Le facce sono viste da fuori (il retro e il fianco destro hanno quindi u che
+cresce verso sinistra), il fondo da sopra con le sue colonnine. Le misure
+sono quelle esterne; la carta non ha spessore né curva agli angoli.
+«Scarica JPG»: un file per foglio, 300 punti per pollice. «Stampa…» stampa
+subito, senza passare dai JPG. In tutti e due i casi: A4, scala 100% o
+«dimensioni effettive», mai «adatta alla pagina»; poi si controlla col
+righello vero che quello stampato sul foglio misuri 100 mm.
+
 SELEZIONE DI PIÙ OGGETTI
 ------------------------
 Maiusc + clic (o Ctrl + clic) aggiunge o toglie un oggetto dalla selezione:
