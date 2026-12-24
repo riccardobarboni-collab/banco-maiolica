@@ -148,28 +148,32 @@ Il riquadro «Nuovo» (vedi APERTURA) offre:
 Scegliere un progetto pronto fa una copia nuova, non collegata a niente: i
 modelli non cambiano mai.
 
-  Comandi sul coperchio (versione 8, uguali in BASE e PROT): 4 colonne.
-    in alto    Shift, OLED 1 (menu / info), OLED 2 (parametri della pagina),
-               Aux
-    in mezzo   Encoder 1 (menu), Encoder 2 (cella), Volume (potenziometro),
-               Encoder 3 (pagina della cella)
-    in basso   Manopola 1, 2, 3, 4
+  Comandi sul coperchio (versione 9, uguali in BASE e PROT):
+    prima fila    Shift, OLED 1 (menu / info), OLED 2 (parametri della
+                  pagina), Aux
+    seconda fila  Link 1, 2, 3, 4 (i quick link)
+    terza fila    Encoder 1 (menu), Encoder 2 (cella), Volume
+                  (potenziometro), Encoder 3 (pagina della cella)
+    quarta fila   Manopola 1, 2, 3, 4
   Centri dei fori (x dal bordo sinistro, y dal retro, mm):
-                                       BASE                   PROT
-    Shift                      x  23                     37              y 20
-    OLED 1, OLED 2             x  46 · 84                60 · 98         y 20
-    Aux                        x  107                    121             y 20
-    Encoder 1, 2, Volume,
-    Encoder 3                  x  23 · 51 · 79 · 107     37 · 65 · 93 · 121   y 50
-    Manopola 1-4               x  23 · 51 · 79 · 107     37 · 65 · 93 · 121   y 80
-  PROT è più larga: i comandi si spostano tutti insieme di 14 (costante DX nel
-  blocco dei dati) e stanno al centro. Solo nella scocca alta 37 (TAGLIO true,
-  CAVETTI false) DX è 0, come in BASE: al centro toccherebbero. Lì la basetta
-  di Shift finisce sopra i jack Pedale e In: i tre jack 6,35 scendono di 2
-  (centro a z 16 invece di 18, costante ZJACK_PROT). Nella 43 non cambia
-  niente.
-  In BASE, sul retro, In sta a u 36 e Out a u 52 (erano 27 e 44): in mezzo ci
-  sta la staffa di Shift. I due OLED hanno una staffa sola.
+                         BASE (150 x 150)            PROT (160 x 160)
+    Shift                x 15                 y 30   x 15                  y 35
+    OLED 1, OLED 2       x 56 · 94            y 30   x 61 · 99             y 35
+    Aux                  x 135                y 30   x 145                 y 35
+    Link 1-4             x 24 · 58 · 92 · 126 y 66   x 29 · 63 · 97 · 131  y 71
+    Encoder 1, 2,
+    Volume, Encoder 3    x 24 · 58 · 92 · 126 y 97   x 29 · 63 · 97 · 131  y 102
+    Manopola 1-4         x 24 · 58 · 92 · 126 y 127  x 29 · 63 · 97 · 131  y 132
+  PROT = BASE + 5 in x e in y (costanti DX e DY nel blocco dei dati), tranne
+  la x di Shift (uguale) e di Aux (+10, DX_AUX): più verso il centro la
+  basetta di Aux tocca il pettine della Nano.
+  I 24 tasti: passo 17, tasti da 15, blocco di 117 x 66 al centro della scocca
+  in tutti e due i versi (costanti X0 e Y0). Primo tasto a x 16,5 in BASE e
+  21,5 in PROT; fila dietro a y 42 e 47.
+  In BASE, sul retro: Pedale u 30, In 46, Out 62, MIDI in 79, MIDI out 90,
+  USB-C 102, Accensione 115,5, USB 1 / USB 2 131,5. A sinistra del Pedale ci
+  sta la staffa di Shift. I due OLED hanno una staffa sola. BASE dentro non è
+  ancora studiata: si rifà con la scheda pannello.
   Riga «Comando»: scegliendo un comando o il suo foro, a destra compaiono
   sigla, funzione e piedino del Pico (per esempio «Comando ENC_PAGINA: …»).
   In un modulo salvato prima, con Aux 1 e Aux 2, la riga non compare.
@@ -177,29 +181,28 @@ modelli non cambiano mai.
   repository maiolica-strumento); la tabella «comandi» nei dati del
   Banco ne è la copia breve: se cambia una, si cambia anche l'altra.
 
-  I due moduli PROT sono larghi 158 e profondi 104: millefori intera 150 x 90
-  (basetta tasti) + 2 di parete + 3/5 di colonnine per lato; 104 è la
-  profondità minima per avere almeno 4 viti per modulo.
+  I due moduli PROT sono quadrati, 160 x 160: millefori intera 150 x 90
+  (basetta tasti) + 3 di gioco + 2 di parete per lato.
 
-  Modulo comandi PROT (versione 8): 158 x 104 x 43 (BASE 32). Prese solo
+  Modulo comandi PROT (versione 9): 160 x 160 x 43 (BASE 32). Prese solo
   sul retro, niente staffe: encoder, pot, jack, minijack e accensione si
   fissano col loro dado, gli schermi con 4 viti M2,5 passanti (interasse 27,
   stima). Tutto su un piano solo:
     - Dietro, da sinistra (u = dal bordo sinistro, z = altezza del centro):
         Pedale      u 19     z 18   Ø 9,5
-        In          u 33,6   z 18   Ø 9,5
-        Out         u 48,2   z 18   Ø 9,5
-        MIDI in     u 60     z 18   Ø 6
-        MIDI out    u 69,4   z 18   Ø 6
-        Accensione  u 82,8   z 18   Ø 12
-        Micro-USB Pico pannello  u 102,2  z 18,6  14 x 9  (cavo dall'hub)
-        USB-C Nano               u 122,6  z 23,8  14 x 9  (alimentatore)
-        Tacca cavo hub           u 138    z 4     6 x 6, aperta verso il
+        In          u 35     z 18   Ø 9,5
+        Out         u 51     z 18   Ø 9,5
+        MIDI in     u 62,5   z 18   Ø 6
+        MIDI out    u 71,5   z 18   Ø 6
+        Accensione  u 84,8   z 18   Ø 12
+        Micro-USB Pico pannello  u 104,2  z 18,6  14 x 9  (cavo dall'hub)
+        USB-C Nano               u 124,6  z 23,8  14 x 9  (alimentatore)
+        Tacca cavo hub           u 140    z 4     6 x 6, aperta verso il
                                  basso: il cavo si appoggia a scocca aperta
                                  e il fondo la chiude.
       Le due aperture USB seguono il loro pezzo (u e z li dà la presa).
       Tutti i fori hanno in più 0,4 mm di gioco.
-    - Davanti a sinistra la HiFiBerry, sul fondo su 4 colonnine da 10 (unite
+    - A sinistra, sotto la fila dei Link, la HiFiBerry, sul fondo su 4 colonnine da 10 (unite
       al fondo), RCA verso il davanti (non si dissaldano). È collegata alla
       Nano da 10 cavetti, non impilata: lato femmina infilato sui dentini
       della HiFiBerry (sopra il connettore servono 20 mm liberi), altro capo
@@ -215,33 +218,38 @@ modelli non cambiano mai.
       distanziali da 8 nei fori del CM4 (la Nano non ne ha). Nano con la
       USB-C contro il retro e la USB-A verso il davanti: nell'angolo la spina
       del cavo dell'hub.
-    - Sotto il coperchio i comandi (posizioni qui sopra); i pulsanti Shift
-      e Aux, ognuno su una basetta 12 x 22 (ritaglio di millefori) avvitata a
-      2 colonnine che scendono dal coperchio, una dietro e una davanti al
-      pulsante (interasse 16), col suo tasto stampato 9,4 x 9,4 nel foro.
+    - Sotto il coperchio i comandi (posizioni qui sopra); i pulsanti Shift,
+      Aux e Link 1-4, ognuno su una basetta 12 x 22 (ritaglio di millefori)
+      avvitata a 2 colonnine che scendono dal coperchio (interasse 16), col suo
+      tasto stampato 9,4 x 9,4 nel foro. Shift e Aux hanno le colonnine dietro
+      e davanti, i Link a sinistra e a destra.
     - Hub USB e chiavetta Wi-Fi fuori dalla scocca, apposta.
     - Viti del fondo: 5 (ai due angoli del retro, davanti a sinistra, al
       centro e a destra).
     - Nel blocco dei dati due costanti cambiano solo le altezze (posizioni
-      x, y uguali); tutte e quattro le combinazioni sono provate, senza urti:
+      x, y uguali):
         TAGLIO = true  (millefori tagliata 67 x 90)   43 coi cavetti, 37 coi
                                                       fili saldati
         TAGLIO = false (millefori intera, HiFiBerry   49 coi cavetti, 43 coi
                         su distanziali da 10)         fili saldati
       CAVETTI = false = fili saldati anche sulla HiFiBerry. Per ora tutte e
-      due true: si decide con la HiFiBerry in mano.
+      due true: si decide con la HiFiBerry in mano. Nella scocca quadrata va
+      bene solo quella in uso (43, senza urti). Le altre sono da sistemare:
+      nella 37 la basetta di Link 4 tocca la scheda pannello e la spina
+      dell'hub; con la millefori intera i due distanziali davanti della
+      HiFiBerry cadono fuori dalla scheda (il controllo degli urti non lo dice).
   Nella scheda «Scocca» c'è il promemoria dei cavi.
 
-  Modulo tasti PROT: alto 32 come BASE. Basetta tasti (millefori intera)
-  sotto i 24 pulsanti, che restano dove sono in BASE; la basetta appoggia
-  sul ripiano, grande quanto lei, con 5 gambe per lato. Pico tasti su un
-  rialzo, micro-USB nel suo foro 12 x 8 sul retro (cavo all'hub). Viti ai
+  Modulo tasti PROT: 160 x 160, alto 32 come BASE. Basetta tasti (millefori
+  intera) sotto i 24 pulsanti, a x 5 e y 35; appoggia sul ripiano, grande
+  quanto lei, con 4 gambe per lato. Pico tasti su un rialzo, a metà
+  larghezza, micro-USB nel suo foro 12 x 8 sul retro (cavo all'hub). Viti ai
   quattro angoli.
 
 Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
 In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
 pezzi e i sostegni di MAIOLICA PROT che non ci sono (per nome: scheda
-pannello, Pico, 74HC4051, 6N138, Nano, HiFiBerry, basette Shift e Aux, viti
+pannello, Pico, 74HC4051, 6N138, Nano, HiFiBerry, basette dei pulsanti, viti
 degli schermi, aperture USB, basetta tasti...) senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua
 scocca è più piccola, i pezzi nuovi possono venire rossi: il messaggio lo
 dice. Per avere tutto il nuovo PROT: «Nuovo» → MAIOLICA PROT.
@@ -273,6 +281,12 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     comandi già sistemato resta com'è. «Aggiungi a PROT i pezzi che mancano»
     su un PROT della versione 7 aggiunge Shift, ma l'OLED 1 è ancora al posto
     di prima e lo tocca (3 rossi): per la riga nuova «Nuovo» → MAIOLICA PROT.
+  - versione 9 (24/12/2026): Maiolica quadrata (BASE 150 x 150, PROT
+    160 x 160) e quattro pulsanti Link. In libreria 30 pulsanti usati su 30, 6
+    basette e 6 tasti stampati. Le misure nuove sono solo nei modelli: un
+    progetto già salvato tiene le sue scocche. «Aggiungi a PROT i pezzi che
+    mancano» su un PROT di prima mette i Link dove stanno nella quadrata, e lì
+    toccano: per la scocca nuova «Nuovo» → MAIOLICA PROT.
   Cambia solo la libreria, e un campo cambia solo se era ancora quello di
   prima: quello che hai cambiato tu resta (il messaggio lo elenca). Scocche,
   fori e pezzi non si spostano: in una scocca vecchia la scheda pannello e
@@ -324,6 +338,10 @@ sono quelle esterne; la carta non ha spessore né curva agli angoli.
 subito, senza passare dai JPG. In tutti e due i casi: A4, scala 100% o
 «dimensioni effettive», mai «adatta alla pagina»; poi si controlla col
 righello vero che quello stampato sul foglio misuri 100 mm.
+Con la Epson ET-2720: stampante «ET-2720 driver Epson (1:1)», A4, scala
+100% (proporzioni: nessuna), senza bordi spento. Non «EPSONBFA4B8 (ET-2720
+Series)»: usa il driver generico di Microsoft, che riduce al 97% circa.
+Su un altro computer serve il driver di stampa preso dal sito Epson.
 
 SELEZIONE DI PIÙ OGGETTI
 ------------------------
@@ -365,8 +383,8 @@ rimette nel fondo o nel guscio (diventano grigi).
 Sostegni di base (già nei preset; in un progetto vecchio: scheda «Scocca»,
 «+ Sostegni di base», che non tocca quelli che ci sono già):
   modulo comandi  un rialzo sotto ogni presa del retro; una staffa che pende
-                  dal coperchio sotto i pulsanti Shift e Aux (sotto ci sono
-                  le prese, una colonna dal fondo non ci passa); una staffa
+                  dal coperchio sotto i pulsanti Shift, Aux e Link 1-4 (sotto ci
+                  sono prese e schede, una colonna dal fondo non ci passa); una staffa
                   sola per i due OLED (solo la fascia davanti, perché dietro
                   ci sono i jack a 1,5 mm), una per ogni encoder, per Pot
                   Volume e per Pot 1-4 (gambe ai lati)
