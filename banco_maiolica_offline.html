@@ -68,6 +68,8 @@ window.DATI_MAIOLICA = (function () {
   // e il volume; poi le 4 manopole. Le ultime tre righe hanno le stesse 4 colonne, Shift e Aux stanno più in fuori.
   const COL = [24, 58, 92, 126], X_SHIFT = 15, X_AUX = 135, Y_SCHERMI = 30, Y_LINK = 66, Y_ENCODER = 97, Y_MANOPOLE = 127, X_OLED = [56, 94];
   const LINK = COL.map((x, i) => ['Link ' + (i + 1), x]);
+  // In e Out sul retro (26/12/2026, versione 13): tolto il jack del pedale, interasse 21 (minimo Neutrik 15,88; 21 va bene anche per i jack col corpo largo 20)
+  const JACK = { base: [37, 58], prot: [25, 46] };
 
   // Incisioni del coperchio (26/12/2026): seguono i fori con questi nomi. «tra» = linea che unisce i due fori con la scritta sopra; «sotto» = scritta sotto il foro;
   // «arco» = linea che scavalca i pulsanti in mezzo, sopra i nomi LINK («su») o sotto i pulsanti («giu»), con la scritta nel mezzo della linea
@@ -92,9 +94,8 @@ window.DATI_MAIOLICA = (function () {
     cerchio('Volume', 'coperchio', 7, COL[2], Y_ENCODER),
     cerchio('Encoder 3', 'coperchio', 7, COL[3], Y_ENCODER, { segue: 'Encoder 3' }),
     ...COL.map((x, i) => cerchio('Manopola ' + (i + 1), 'coperchio', 7, x, Y_MANOPOLE)),
-    cerchio('Pedale', 'retro', 9.5, 30, ZRETRO),   // a sinistra c'è posto per il pulsante Shift e la sua staffa
-    cerchio('In', 'retro', 9.5, 46, ZRETRO),
-    cerchio('Out', 'retro', 9.5, 62, ZRETRO),
+    cerchio('In', 'retro', 9.5, JACK.base[0], ZRETRO),   // a sinistra c'è posto per il pulsante Shift e la sua staffa
+    cerchio('Out', 'retro', 9.5, JACK.base[1], ZRETRO),
     cerchio('MIDI in', 'retro', 6, 79, ZRETRO),
     cerchio('MIDI out', 'retro', 6, 90, ZRETRO),
     rett('USB-C', 'retro', 9, 3.5, 1.5, 102, ZRETRO, { provvisorio: true }), // con Delock 87824: circa 21,5 x 12,5, viti a 28
@@ -104,13 +105,16 @@ window.DATI_MAIOLICA = (function () {
 
   // ---------- Modulo tasti: 24 fori quadrati 15 x 15, passo 17 ----------
   // i numeri sono l'angolo del quadrato verso retro e sinistra; il centro è + 7,5
-  const LATO = 15, PASSO = 17, X0 = 16.5, Y0 = 42; // blocco 117 x 66 al centro della scocca da 150 x 150
+  // STACCO_OTTAVE (26/12/2026, versione 13): quanto si allontana l'ottava davanti da quella dietro, oltre al passo. 7,62 = 3 fori della millefori:
+  // tra i bianchi alti e i neri bassi restano 9,62 liberi per le scritte. Dentro ogni ottava non cambia niente
+  const STACCO_OTTAVE = 7.62;
+  const LATO = 15, PASSO = 17, X0 = 16.5, Y0 = +((150 - 66 - STACCO_OTTAVE) / 2).toFixed(2); // blocco 117 x 73,62 al centro della scocca da 150 x 150
   const bianchi = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
   const neri = [[0, 'Do#'], [1, 'Re#'], [3, 'Fa#'], [4, 'Sol#'], [5, 'La#']];
   const tasto = (nome, xa, ya) => rett(nome, 'coperchio', LATO, LATO, 1.2, xa + LATO / 2, ya + LATO / 2);
   const foriTasti = [];
-  bianchi.forEach((n, i) => foriTasti.push(tasto(n + '4', X0 + PASSO * i, Y0 + 51)));
-  neri.forEach(([k, n]) => foriTasti.push(tasto(n + '4', X0 + PASSO * k + 8.5, Y0 + 34)));
+  bianchi.forEach((n, i) => foriTasti.push(tasto(n + '4', X0 + PASSO * i, Y0 + 51 + STACCO_OTTAVE)));
+  neri.forEach(([k, n]) => foriTasti.push(tasto(n + '4', X0 + PASSO * k + 8.5, Y0 + 34 + STACCO_OTTAVE)));
   bianchi.forEach((n, i) => foriTasti.push(tasto(n + '5', X0 + PASSO * i, Y0 + 17)));
   neri.forEach(([k, n]) => foriTasti.push(tasto(n + '5', X0 + PASSO * k + 8.5, Y0)));
   foriTasti.push(rett('Micro-USB Pico', 'retro', 9, 3.5, 1, 75, ZRETRO, { provvisorio: true }));
@@ -186,7 +190,7 @@ window.DATI_MAIOLICA = (function () {
       note: 'millefori intera sotto il coperchio dei tasti: i 24 pulsanti saldati sopra occupano al massimo 49 colonne x 33 righe, dalla colonna 5 (circa 124 x 84, la zona chiara)',
       forme: [box(150, 90, 1.6), box(+(49 * MF.passo).toFixed(2), +(33 * MF.passo).toFixed(2), 0.4, +(colX(5) - MF.passo / 2).toFixed(2), MF.bordo - MF.passo / 2, 1.6, 'albero', 'zona dei pulsanti 49 x 33 fori')] },
     { id: 'jack635', nome: 'Jack 6,35 stereo Neutrik NR-J6HF', breve: 'Jack', negozio: 'reichelt', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#3a3a3a', appeso: null,
-      note: 'Pedale, In, Out', forme: [box(14, 28, 15), cil(9.5, 10, '-y', 7, 0, 7.5, 'boccola')] },
+      note: 'In, Out + 1 di scorta (il jack del pedale è tolto dal 26/12)', forme: [box(14, 28, 15), cil(9.5, 10, '-y', 7, 0, 7.5, 'boccola')] },
     { id: 'minijack', nome: 'Minijack 3,5 da pannello', breve: 'Minijack', negozio: 'Futura', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#505050', appeso: null,
       note: 'MIDI in, MIDI out + 1 di scorta (cuffie tolte il 21/12)', forme: [box(8, 14, 10), cil(6, 7, '-y', 4, 0, 5, 'boccola')] },
     { id: 'accensione', nome: 'Pulsante di accensione 12 mm', breve: 'Accensione', negozio: 'Futura', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#8c8c8c', appeso: null,
@@ -205,7 +209,7 @@ window.DATI_MAIOLICA = (function () {
     { id: 'cavo_usb', nome: 'Cavo USB-A → micro-USB (dell\'autore)', breve: 'Cavo USB', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#555555', appeso: null,
       note: 'solo promemoria, niente forma: collega il modulo tasti (Pico, dal foro sul retro) all\'hub', forme: [] },
     { id: 'mux', nome: 'Breakout 74HC4051 SparkFun', breve: '74HC4051', negozio: 'Melopero', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#c0392b', appeso: null,
-      note: 'canali 0-3 manopole, 4-5 pedale, 6 volume, 7 libero (Link 4, se GP20 serve al reset di un OLED). Misure dal disegno SparkFun 12,7 x 27,9; alto circa 5 montato (stima)', forme: [box(12.7, 27.9, 5)] },
+      note: 'canali 0-3 manopole, 6 volume, 4, 5 e 7 liberi (7 = Link 4, se GP20 serve al reset di un OLED). Misure dal disegno SparkFun 12,7 x 27,9; alto circa 5 montato (stima)', forme: [box(12.7, 27.9, 5)] },
     { id: 'opto', nome: '6N138 + zoccolo 8 poli', breve: '6N138', negozio: 'reichelt', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#222222', appeso: null,
       note: '', forme: [box(10, 8, 8)] },
     { id: 'distanziale', nome: 'Distanziale M2,5 nylon', breve: 'Distanziale', negozio: 'Melopero', qta: 20, stato: 'ordinato', misure: 'venditore', colore: '#f2f2f2', appeso: null,
@@ -230,7 +234,6 @@ window.DATI_MAIOLICA = (function () {
       ...[1, 2, 3].map(n => ({ pezzo: 'pomello_enc', sopraForo: 'Encoder ' + n, scostamento: 2, nome: 'Pomello Encoder ' + n })),
       { pezzo: 'pomello', sopraForo: 'Volume', scostamento: 2, nome: 'Pomello Volume' },
       ...[1, 2, 3, 4].map(n => ({ pezzo: 'pomello', sopraForo: 'Manopola ' + n, scostamento: 2, nome: 'Pomello ' + n })),
-      { pezzo: 'jack635', dietroForo: 'Pedale', nome: 'Jack Pedale' },
       { pezzo: 'jack635', dietroForo: 'In', nome: 'Jack In' },
       { pezzo: 'jack635', dietroForo: 'Out', nome: 'Jack Out' },
       { pezzo: 'minijack', dietroForo: 'MIDI in', nome: 'Minijack MIDI in' },
@@ -255,10 +258,10 @@ window.DATI_MAIOLICA = (function () {
   // L'altezza si calcola: arriva a toccare il pezzo. Misure dei sostegni = proposte, non misure.
   const sostegni = {
     comandi: [
-      ...['Jack Pedale', 'Jack In', 'Jack Out', 'Minijack MIDI in', 'Minijack MIDI out', 'Accensione', 'USB-A doppia']
+      ...['Jack In', 'Jack Out', 'Minijack MIDI in', 'Minijack MIDI out', 'Accensione', 'USB-A doppia']
         .map(n => ({ tipo: 'blocco', sotto: n, nome: 'Rialzo ' + n })),
       // i pulsanti Shift, Aux e Link stanno sotto il coperchio: una staffa stretta pende dal coperchio e li regge da sotto (profonda come
-      // il pulsante). Accanto a Shift c'è il jack Pedale, da x 23
+      // il pulsante). Accanto a Shift c'è il jack In, da x 30
       ...['Shift', 'Aux', ...LINK.map(l => l[0])].map(n => ({ tipo: 'ripiano', sotto: n, nome: 'Staffa ' + n, attacco: 'coperchio', margine: [2, 0], param: { gamba: 2, gambe: 2 } })),
       // schermi, encoder e potenziometri appesi al coperchio: staffe come per l'Aux, così nessun pezzo resta «volante»
       // (proposte: sui pezzi veri le gambe vanno messe dove non ci sono piedini e cavi).
@@ -288,17 +291,17 @@ window.DATI_MAIOLICA = (function () {
   //  - tasti alti 32 come BASE; comandi alti ALT_PROT (sotto).
   const GIOCO = 0.4, VITE_FONDO = 2.8, LARG_PROT = 160, PROF_PROT = 160;
   const MFX = 5, MFY = 8;         // angolo della millefori dei comandi (verso retro e sinistra): MFX conta solo se è intera (TAGLIO false)
-  const MTX = 5, MTY = 35;        // angolo della millefori dei tasti: al centro, sotto tutti i pulsanti
+  const MTX = 5, MTY = 36.27;     // angolo della millefori dei tasti, sotto tutti i pulsanti. 35 + mezzo foro: con le ottave staccate i pulsanti restano sui fori (dietro 2 fori più su, davanti 1 più giù)
   const colonnaVite = (nome, x, y, h, d = 7) => ({ tipo: 'colonnina', pos: [x, y], nome, attacco: 'coperchio', unito: true, param: { d, foro: 2.2, h } });
   const viti = {
-    // comandi: dietro ai due angoli (prima del Pedale e dopo la tacca del cavo hub); davanti tre
+    // comandi: dietro ai due angoli (prima di In e dopo la tacca del cavo hub); davanti tre
     comandi_prot: [['Vite retro sx', 8, 3.5], ['Vite retro dx', 152, 3.5], ['Vite davanti sx', 8, 156.5], ['Vite davanti centro', 80, 156.5], ['Vite davanti dx', 152, 156.5]],
     // tasti: ai quattro angoli
     tasti_prot: [['Vite retro sx', 8, 3.5], ['Vite retro dx', 152, 3.5], ['Vite davanti sx', 8, 156.5], ['Vite davanti dx', 152, 156.5]],
   };
 
   // Modulo comandi, come lo monto (versione 5-6, 21/12/2026): tutto su un piano solo, alto ALT_PROT (43; vedi TAGLIO e CAVETTI).
-  //  - dietro, da sinistra: Pedale, In, Out, MIDI in, MIDI out, accensione (fori a z ZR_PROT), poi la micro-USB del
+  //  - dietro, da sinistra: In, Out, MIDI in, MIDI out, accensione (fori a z ZR_PROT), poi la micro-USB del
   //    Pico pannello e la USB-C della Nano, con la spina contro il retro; nell'angolo la tacca del cavo dell'hub;
   //  - davanti a sinistra la HiFiBerry, sul fondo su 4 colonnine da 10, RCA verso il davanti (non si dissaldano):
   //    collegata alla Nano da 10 cavetti (infilati sui dentini della HiFiBerry, saldati sulla Nano), non impilata;
@@ -339,7 +342,7 @@ window.DATI_MAIOLICA = (function () {
   // di Aux (+10): più verso il centro la basetta di Aux tocca il pettine della Nano.
   const DX = 5, DY = 5, DX_AUX = 10;
   const Y_ALTO = Y_SCHERMI + DY, X_SHIFT_P = X_SHIFT, X_AUX_P = X_AUX + DX_AUX;
-  // nella stessa scocca alta 37 la basetta di Shift toccherebbe i jack Pedale e In (1,6 mm): i tre jack scendono di 2
+  // nella stessa scocca alta 37 la basetta di Shift toccherebbe il jack In (1,6 mm): i due jack scendono di 2
   const ZJACK_PROT = ALT_PROT < 43 ? 16 : ZR_PROT;
   const zonaP = (c0, c1, r0, r1, h, ruolo, nome) => box(+((c1 - c0 + 1) * MF.passo).toFixed(2), +((r1 - r0 + 1) * MF.passo).toFixed(2), h,
     +(off + cx(c0) - MF.passo / 2).toFixed(2), +(ry(r0) - MF.passo / 2).toFixed(2), 1.6, ruolo, nome);
@@ -375,7 +378,7 @@ window.DATI_MAIOLICA = (function () {
   const vitiOled = X_OLED.map((x, i) => ['OLED ' + (i + 1), x]).flatMap(([n, x]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b], i) =>
     cerchio(`Vite ${n} ${i + 1}`, 'coperchio', 2.5, DX + x + a * 13.5, Y_ALTO + b * 13.5, { provvisorio: true })));
   const retroProt = [
-    cerchio('Pedale', 'retro', 9.5, 19, ZJACK_PROT), cerchio('In', 'retro', 9.5, 35, ZJACK_PROT), cerchio('Out', 'retro', 9.5, 51, ZJACK_PROT), // interasse 16: minimo Neutrik 15,88
+    cerchio('In', 'retro', 9.5, JACK.prot[0], ZJACK_PROT), cerchio('Out', 'retro', 9.5, JACK.prot[1], ZJACK_PROT),
     cerchio('MIDI in', 'retro', 6, 62.5, ZR_PROT), cerchio('MIDI out', 'retro', 6, 71.5, ZR_PROT),
     cerchio('Accensione', 'retro', 12, 84.8, ZR_PROT),
     rett('Micro-USB Pico pannello', 'retro', 14, 9, 1.5, 104.2, 18.6, { provvisorio: true, segue: 'Pico pannello' }), // cavo dall'hub
@@ -383,7 +386,7 @@ window.DATI_MAIOLICA = (function () {
     rett('Tacca cavo hub', 'retro', 6, 6, 1, 140, 4, { provvisorio: true }),                                         // aperta verso il fondo
   ];
   const PROMEMORIA = 'Cavi (solo promemoria): 10 fili dalla Nano alla HiFiBerry (B4: 5V, 3V3, GND x2, GPIO2/3, GPIO18-21), circa 10 cm: ' + (CAVETTI ? 'lato femmina sui dentini della HiFiBerry, altro capo saldato sulla Nano; ' : 'saldati ai due capi; ')
-    + 'cavetti da OLED, encoder, pot, Shift, Aux e Link 1-4 ai pettini della scheda pannello (piedini: scegli il pezzo, riga «Comando»); Out a P5 e In a J4 della HiFiBerry; Pedale e MIDI alla scheda pannello. '
+    + 'cavetti da OLED, encoder, pot, Shift, Aux e Link 1-4 ai pettini della scheda pannello (piedini: scegli il pezzo, riga «Comando»); Out a P5 e In a J4 della HiFiBerry; MIDI alla scheda pannello. '
     + 'USB: alimentatore → USB-C della Nano (retro); hub (fuori) → il suo cavo entra dalla tacca del retro e va nella USB-A della Nano; hub → Pico pannello (micro-USB, retro), modulo tasti, chiavetta Wi-Fi.';
   const dist = (pezzo, nome, z, punti) => punti.map(([x, y], i) => ({ pezzo, x: +(x - 2.5).toFixed(2), y: +(y - 2.5).toFixed(2), z, nome: `${nome} ${i + 1}` }));
   const angoli = (x, y, l, p, m = 3.5) => [[x + m, y + m], [x + l - m, y + m], [x + m, y + p - m], [x + l - m, y + p - m]];
@@ -419,7 +422,7 @@ window.DATI_MAIOLICA = (function () {
     { tipo: 'colonnine', sotto: 'Scheda pannello', nome: 'Colonnina scheda pannello', unito: true, param: { d: 6, foro: 2.2 } },
     ...(TAGLIO ? hifiFori.map(([x, y], i) => ({ tipo: 'colonnina', pos: [x, y], nome: `Colonnina HiFiBerry ${i + 1}`, attacco: 'fondo', unito: true, param: { d: 6, foro: 2.2, h: 10 } })) : []),
   ];
-  // Modulo tasti: millefori intera sotto i 24 pulsanti (blocco dei tasti al centro, come in BASE); la scheda appoggia sul ripiano, grande quanto lei. Pico tasti sotto la scheda su un rialzo di 5, con la
+  // Modulo tasti: millefori intera sotto i 24 pulsanti (blocco dei tasti al centro, come in BASE; la millefori 1,27 più avanti, MTY); la scheda appoggia sul ripiano, grande quanto lei. Pico tasti sotto la scheda su un rialzo di 5, con la
   // micro-USB nel suo foro del retro (il modulo tasti va all'hub).
   disposizione.tasti_prot = [
     ...disposizione.tasti.filter(v => v.nome !== 'Pico tasti'),
@@ -479,13 +482,19 @@ window.DATI_MAIOLICA = (function () {
     tasto_aux: { nome: 'Tasto Shift / Aux 9,4 × 9,4', breve: 'Tasto Shift / Aux', qta: 2, note: 'come la piastrella dei tasti, più piccolo: sta nel foro 10 × 10 sopra il pulsante. Due uguali: Shift e Aux' },
   };
 
+  // i campi della versione 12 che la 13 cambia (jack del pedale tolto, 26/12/2026): solo le note
+  const libPrima13 = {
+    jack635: { note: 'Pedale, In, Out' },
+    mux: { note: 'canali 0-3 manopole, 4-5 pedale, 6 volume, 7 libero (Link 4, se GP20 serve al reset di un OLED). Misure dal disegno SparkFun 12,7 x 27,9; alto circa 5 montato (stima)' },
+  };
+
   // ---------- Progetti pronti (riquadro «Nuovo» e scheda Scocca) ----------
   const progetti = [
     { id: 'base', nome: 'MAIOLICA BASE', scocche: ['comandi', 'tasti'], spiega: 'lo strumento: due moduli quadrati 150 x 150 coi pezzi al loro posto' },
     { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo (due moduli quadrati 160 x 160): modulo comandi basso (alto ' + ALT_PROT + ') con computer e HiFiBerry affiancati (10 cavetti), prese solo sul retro, niente staffe; basetta tasti millefori intera; hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
   ];
 
-  return { scocche, libreria, disposizione, sostegni, progetti, comandi, libPrima5, libPrima6, libPrima7, libPrima8, libPrima9 };
+  return { scocche, libreria, disposizione, sostegni, progetti, comandi, libPrima5, libPrima6, libPrima7, libPrima8, libPrima9, libPrima13 };
 })();
 /* ===================== FINE DEI DATI ===================== */
 </script>
@@ -761,7 +770,7 @@ function vistaPredefinita() {
   return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true, scritte: true };
 }
 
-const VERSIONE = 12; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+const VERSIONE = 13; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
                     // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
                     // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi);
                     // 6: HiFiBerry coi cavetti infilati sui dentini (20 mm liberi sopra il connettore), comandi PROT alto 43;
@@ -770,7 +779,8 @@ const VERSIONE = 12; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: l
                     // 9: Maiolica quadrata (24/12): BASE 150 x 150, PROT 160 x 160, quattro pulsanti Link;
                     // 10: scritte incise sul coperchio del modulo comandi (26/12): PAGE, SAVE, INPUT, SHIFT: BPM;
                     // 11: nomi e shortcut scritti sul coperchio e sui tasti, solo disegno (26/12): SCRITTE;
-                    // 12: HOLD (Link 1 + 3) e BASE (Link 1 + 4) incisi, «+ shift: LOCK CELLS» disegnato sotto Aux (26/12)
+                    // 12: HOLD (Link 1 + 3) e BASE (Link 1 + 4) incisi, «+ shift: LOCK CELLS» disegnato sotto Aux (26/12);
+                    // 13: via il jack Pedale, In e Out a 21; ottave staccate; scritte sopra i tasti neri e legenda delle combo, solo disegno (26/12)
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -1399,6 +1409,7 @@ const INCISIONE = { prof: 0.6, tratto: 0.9, alt: 5.2, stacco: 1.2, aria: 2,
    nome: sopra il foro, o sotto con «giu»; tondo: si sta fuori dal pomello; sotto: gli shortcut, una riga ciascuno. */
 const SCRITTE = {
   nome: { alt: 3, colore: '#14213d' }, schermo: { alt: 2.3, colore: '#14213d' }, shortcut: { alt: 2.3, colore: '#b23a0e' }, nota: { alt: 3.6, colore: '#14213d' },
+  extra: { alt: 1.8, colore: '#b23a0e' }, gruppo: { alt: 1.9, colore: '#14213d' }, titolo: { alt: 2.3, colore: '#14213d' },
   stacco: 1.6,     // tra il bordo del foro e la scritta
   pomello: 9.5,    // dal centro di un encoder o di una manopola: fuori dal pomello (raggio 7,5)
   pomelloGiu: 12.5, // sotto una manopola: in prospettiva, dall'alto, il pomello alto 17 copre un po' di più
@@ -1413,6 +1424,24 @@ const SCRITTE = {
     'Encoder 1': { nome: 'MENU', tondo: true }, 'Encoder 2': { nome: 'CELL', tondo: true }, 'Volume': { nome: 'VOL', tondo: true }, 'Encoder 3': { nome: 'PAGES', tondo: true },
     'Manopola 1': { nome: 'KNOB 1', tondo: true, giu: true }, 'Manopola 2': { nome: 'KNOB 2', tondo: true, giu: true },
     'Manopola 3': { nome: 'KNOB 3', tondo: true, giu: true }, 'Manopola 4': { nome: 'KNOB 4', tondo: true, giu: true },
+  },
+  // sopra i tasti neri (versione 13): cosa fa il nero e, sotto e più piccolo, cosa fa quando tutta la tastiera suona una cosa sola
+  // (ottava davanti con ChSound:Off, ottava dietro con NtSound:Off). Solo se sopra il nero c'è posto: ottave staccate
+  neri: {
+    'Do#4': ['SUS2', 'FLAT'], 'Re#4': ['SUS4', 'SHARP'], 'Fa#4': ['7TH', 'PITCH'], 'Sol#4': ['9TH', 'GLIDE'], 'La#4': ['STRUM', 'REPEAT'],
+    'Do#5': ['8VB', 'MIN/MAJ'], 'Re#5': ['8VA', '6TH'], 'Fa#5': ['VIB', 'INV'], 'Sol#5': ['BEND', 'POWER'], 'La#5': ['TREM', 'BASS'],
+  },
+  neriStacco: 3.5, // dal bordo del nero: il tasto sporge di 3, e chi suona, dal davanti, non vede quello che c'è subito dietro
+  neriRiga: 1,     // tra le due righe
+  file: { 'Do4': 'CHORDS', 'Do5': 'NOTES' }, // a sinistra delle file bianche
+  // legenda delle combo coi tasti, dietro i neri alti: tasto a sinistra, azione a destra (uno solo = riga intera). La legge è COMANDI.md. Al massimo 6 righe col titolo
+  legenda: {
+    sotto: 2.4, spazio: 2.4, // dall'ultima riga alle scritte dei neri alti; tra tasto e azione
+    gruppi: [
+      ['AUX +', ['white', 'loop slot 1-14'], ['2+ whites', 'chain'], ['black', 'cell 1-10'], ['hold black', 'next page'], ['black on INFO', 'links 1-4']],
+      ['STEP MODE', ['key', 'step on / off'], ['hold + KNOB 1-2', 'degree, octave'], ['hold + KNOB 3-4', 'chord, dynamics'], ['PAR: hold + KNOB', 'step value'], ['TIME page + key', 'length']],
+      ['KEYS', ['Ch Snd:Off', 'all notes'], ['Nt Snd:Off', 'all chords'], ['blacks: small print']],
+    ],
   },
   tasti: /^(Do|Re|Mi|Fa|Sol|La|Si)#?\d$/, // tra un foro e l'altro ci sono 2 mm: il nome va sulla faccia del tasto (senza piastrella, nel foro)
 };
@@ -1744,13 +1773,18 @@ function disegnaScritte(s, v) {
     const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z + C.alzate); m.renderOrder = 3; m.layers.set(1); // livello 1: i clic non le vedono
     mat.opacity = op; Object.assign(m.userData, { matCondiviso: true, riquadro }); v.gS.add(m);
   };
-  const scrivi = (testo, stile, u, piede, z = zc) => { // centrata in u, piede delle lettere in v = piede
+  const scrivi = (testo, stile, u, piede, z = zc, daSinistra = false) => { // centrata in u (o che comincia in u), piede delle lettere in v = piede
     const t = scrittaPiana(testo, stile), lim = s.guscio.larg - C.margine - t.largo / 2;
-    if (stile === 'shortcut') u = Math.max(C.margine + t.largo / 2, Math.min(lim, u));
+    if (daSinistra) u += t.largo / 2;
+    else if (stile === 'shortcut') u = Math.max(C.margine + t.largo / 2, Math.min(lim, u));
     metti(new THREE.PlaneGeometry(t.w, t.h), t.mat, u, -piede - t.giu + t.h / 2, z, { testo, u0: u - t.largo / 2, u1: u + t.largo / 2, v0: piede - C[stile].alt, v1: piede + t.sotto });
   };
   const inc = sagomeIncise(s);
   if (inc.length) metti(new THREE.ShapeGeometry(inc.map(i => { const h = contorno(i.fuori); h.holes = i.dentro.map(c => contorno(c, THREE.Path)); return h; })), matIncise, 0, 0, zc);
+  const sopraNero = C.neriStacco + C.extra.alt + C.neriRiga + C.shortcut.alt, foro = n => s.fori.find(f => f.nome === n && f.faccia === 'coperchio');
+  const libero = f => { const b = ingombroForo(f); return b.v0 - Math.max(0, ...s.fori.filter(g => g !== f && g.faccia === 'coperchio').map(ingombroForo).filter(g => g.u0 < b.u1 && g.u1 > b.u0 && g.v1 <= b.v0).map(g => g.v1)); };
+  const basso = foro('Do#4'), staccate = basso && libero(basso) >= sopraNero + 0.5; // nelle scocche di prima, con le ottave attaccate, queste scritte non ci sono
+  if (staccate && foro('Do#5')) disegnaLegenda(s, ingombroForo(foro('Do#5')).v0 - sopraNero - C.legenda.sotto, scrivi);
   let coperti = null; // i pezzi appoggiati sul coperchio, solo se servono
   for (const f of s.fori) {
     if (f.faccia !== 'coperchio') continue;
@@ -1763,8 +1797,27 @@ function disegnaScritte(s, v) {
       coperti ||= pezziDi(s).filter(p => appesoCoperchio(p) && pezzoVisibile(p)).map(geoPezzo).filter(g => g.max.z > zc);
       const z = Math.max(zc, ...coperti.filter(g => g.min.x < f.u && g.max.x > f.u && g.min.y < f.v && g.max.y > f.v).map(g => g.max.z));
       scrivi(f.nome, 'nota', f.u, f.v + C.nota.alt / 2, z);
+      if (!staccate) continue;
+      const b = ingombroForo(f), d = C.neri[f.nome], fila = C.file[f.nome];
+      if (d) { scrivi(d[1], 'extra', f.u, b.v0 - C.neriStacco); scrivi(d[0], 'shortcut', f.u, b.v0 - C.neriStacco - C.extra.alt - C.neriRiga); }
+      if (fila) scrivi(fila, 'gruppo', (s.guscio.pareti + b.u0) / 2, f.v + C.gruppo.alt / 2);
     }
   }
+}
+// la legenda delle combo: gruppi affiancati, larghi quanto serve, distribuiti nella larghezza; ultima = piede dell'ultima riga
+function disegnaLegenda(s, ultima, scrivi) {
+  const C = SCRITTE, L = C.legenda, n = Math.max(...L.gruppi.map(g => g.length)), prima = ultima - (n - 1) * C.riga;
+  if (prima - C.titolo.alt < C.margine) return; // non c'è posto dietro i tasti
+  const largo = (t, st) => scrittaPiana(t, st).largo;
+  const mis = L.gruppi.map(([t, ...r]) => { const due = r.filter(x => x[1]), a = Math.max(...due.map(x => largo(x[0], 'shortcut'))), b = Math.max(...due.map(x => largo(x[1], 'shortcut'))); return { a, w: Math.max(largo(t, 'titolo'), a + L.spazio + b, ...r.map(x => x[1] ? 0 : largo(x[0], 'shortcut'))) }; });
+  const aria = (s.guscio.larg - 2 * C.margine - mis.reduce((q, m) => q + m.w, 0)) / (mis.length - 1);
+  let u = C.margine;
+  L.gruppi.forEach(([t, ...r], i) => {
+    scrivi(t, 'titolo', u, prima, undefined, true);
+    r.forEach(([a, b], k) => { const v = prima + (k + 1) * C.riga; scrivi(a, 'shortcut', u, v, undefined, true); if (b) scrivi(b, 'shortcut', u + mis[i].a + L.spazio, v, undefined, true); });
+    u += mis[i].w + aria;
+  });
+  if (aria < 3) console.warn('legenda dei tasti: gruppi troppo vicini', aria.toFixed(1), mis.map(m => m.w.toFixed(1)));
 }
 function disegnaMarcatori(s, v) {
   disegnaScritte(s, v);
@@ -2385,6 +2438,7 @@ function sistemaStato(o) {
   if ((o.versione || 1) < 10) aggiornaVersione10(o);
   if (o.versione < 11) o.versione = 11; // scritte sul guscio: solo disegno, niente da cambiare nel progetto (vista.scritte manca = accese)
   if (o.versione < 12) aggiornaVersione12(o);
+  if (o.versione < 13) aggiornaVersione13(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2516,6 +2570,12 @@ function aggiornaVersione10(o) {
   for (const s of o.scocche || []) if (!s.incisioni && s.fori?.some(f => f.nome === 'Link 1') && s.fori.some(f => f.nome === 'Encoder 3')) { s.incisioni = clona(inc); n++; }
   o.versione = 10;
   if (n) avvisa('Versione 10: scritte incise sul coperchio (PAGE, SAVE, INPUT, SHIFT: BPM). Fori e pezzi non sono stati toccati.');
+}
+// versione 13 (26/12/2026): via il jack del pedale, ottave staccate, scritte sui tasti. Cambiano due note della libreria; scocche, fori e pezzi restano dove sono.
+function aggiornaVersione13(o) {
+  const { parti } = allineaLibreria(o, window.DATI_MAIOLICA.libPrima13);
+  o.versione = 13;
+  if (parti.length) avvisa(`Libreria versione 13 (niente jack del pedale): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati. Per le ottave staccate e il retro nuovo: «Nuovo» → MAIOLICA PROT o BASE.`);
 }
 // versione 12 (26/12/2026): HOLD e BASE incisi. Le prende chi ha già le scritte della 10; seguono i fori. Nient'altro cambia.
 function aggiornaVersione12(o) {

@@ -167,11 +167,12 @@ modelli non cambiano mai.
   PROT = BASE + 5 in x e in y (costanti DX e DY nel blocco dei dati), tranne
   la x di Shift (uguale) e di Aux (+10, DX_AUX): più verso il centro la
   basetta di Aux tocca il pettine della Nano.
-  I 24 tasti: passo 17, tasti da 15, blocco di 117 x 66 al centro della scocca
+  I 24 tasti: passo 17, tasti da 15; tra le due ottave 7,62 in più (STACCO_OTTAVE,
+  3 fori della millefori). Blocco di 117 x 73,62 al centro della scocca
   in tutti e due i versi (costanti X0 e Y0). Primo tasto a x 16,5 in BASE e
-  21,5 in PROT; fila dietro a y 42 e 47.
-  In BASE, sul retro: Pedale u 30, In 46, Out 62, MIDI in 79, MIDI out 90,
-  USB-C 102, Accensione 115,5, USB 1 / USB 2 131,5. A sinistra del Pedale ci
+  21,5 in PROT; fila dietro a y 38,19 e 43,19.
+  In BASE, sul retro: In u 37, Out 58, MIDI in 79, MIDI out 90,
+  USB-C 102, Accensione 115,5, USB 1 / USB 2 131,5. A sinistra di In ci
   sta la staffa di Shift. I due OLED hanno una staffa sola. BASE dentro non è
   ancora studiata: si rifà con la scheda pannello.
   Riga «Comando»: scegliendo un comando o il suo foro, a destra compaiono
@@ -189,9 +190,8 @@ modelli non cambiano mai.
   fissano col loro dado, gli schermi con 4 viti M2,5 passanti (interasse 27,
   stima). Tutto su un piano solo:
     - Dietro, da sinistra (u = dal bordo sinistro, z = altezza del centro):
-        Pedale      u 19     z 18   Ø 9,5
-        In          u 35     z 18   Ø 9,5
-        Out         u 51     z 18   Ø 9,5
+        In          u 25     z 18   Ø 9,5
+        Out         u 46     z 18   Ø 9,5
         MIDI in     u 62,5   z 18   Ø 6
         MIDI out    u 71,5   z 18   Ø 6
         Accensione  u 84,8   z 18   Ø 12
@@ -241,7 +241,7 @@ modelli non cambiano mai.
   Nella scheda «Scocca» c'è il promemoria dei cavi.
 
   Modulo tasti PROT: 160 x 160, alto 32 come BASE. Basetta tasti (millefori
-  intera) sotto i 24 pulsanti, a x 5 e y 35; appoggia sul ripiano, grande
+  intera) sotto i 24 pulsanti, a x 5 e y 36,27; appoggia sul ripiano, grande
   quanto lei, con 4 gambe per lato. Pico tasti su un rialzo, a metà
   larghezza, micro-USB nel suo foro 12 x 8 sul retro (cavo all'hub). Viti ai
   quattro angoli.
@@ -292,6 +292,14 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     INCISIONE; seguono i fori, e i progetti salvati con le scritte della 10 le
     prendono all'apertura. Sotto Aux la riga «+ shift: LOCK CELLS», solo disegnata:
     incisa non ci sta. Foto in viste_v12.
+  - versione 13 (26/12/2026): via il jack del pedale (In e Out a interasse 21,
+    JACK); ottave staccate (STACCO_OTTAVE); sul modulo tasti, SOLO DISEGNO come
+    nella 11: sopra i neri cosa fanno (riga piccola = quando tutta la tastiera
+    suona una cosa sola), CHORDS e NOTES, e dietro la legenda delle combo. Testi e
+    misure in SCRITTE (neri, file, legenda). Compaiono solo se le ottave sono
+    staccate: un progetto salvato resta com'è, cambiano due note della libreria.
+    Le stesse scritte stanno in virtuale/maiolica.js. Foto in viste_v13; la 3 è a
+    grandezza naturale (150 mm, 300 punti per pollice: si stampa al 100%).
   - versione 11 (26/12/2026): scritte sul guscio, SOLO DISEGNO (niente in STL,
     Carta 1:1, CSV, lista pezzi, urti). Sul coperchio i nomi dei comandi e, in
     color cotto, gli shortcut (sotto Shift e Aux) e le incisioni della
