@@ -68,12 +68,15 @@ window.DATI_MAIOLICA = (function () {
   const COL = [24, 58, 92, 126], X_SHIFT = 15, X_AUX = 135, Y_SCHERMI = 30, Y_LINK = 66, Y_ENCODER = 97, Y_MANOPOLE = 127, X_OLED = [56, 94];
   const LINK = COL.map((x, i) => ['Link ' + (i + 1), x]);
 
-  // Incisioni del coperchio (26/12/2026): seguono i fori con questi nomi. «tra» = linea che unisce i due fori con la scritta sopra; «sotto» = scritta sotto il foro
+  // Incisioni del coperchio (26/12/2026): seguono i fori con questi nomi. «tra» = linea che unisce i due fori con la scritta sopra; «sotto» = scritta sotto il foro;
+  // «arco» = linea che scavalca i pulsanti in mezzo, sopra i nomi LINK («su») o sotto i pulsanti («giu»), con la scritta nel mezzo della linea
   const incisioniComandi = [
     { tra: ['Link 1', 'Link 2'], testo: 'PAGE' },
     { tra: ['Link 2', 'Link 3'], testo: 'SAVE' },
     { tra: ['Link 3', 'Link 4'], testo: 'INPUT' },
     { sotto: 'Encoder 3', testo: 'SHIFT: BPM' },
+    { arco: ['Link 1', 'Link 3'], testo: 'HOLD', lato: 'su' },
+    { arco: ['Link 1', 'Link 4'], testo: 'BASE', lato: 'giu' },
   ];
 
   // ---------- Modulo comandi ----------
@@ -764,7 +767,7 @@ function vistaPredefinita() {
   return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true, scritte: true };
 }
 
-const VERSIONE = 11; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+const VERSIONE = 12; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
                     // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
                     // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi);
                     // 6: HiFiBerry coi cavetti infilati sui dentini (20 mm liberi sopra il connettore), comandi PROT alto 43;
@@ -772,7 +775,8 @@ const VERSIONE = 11; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: l
                     // 8: pulsante Shift nella prima riga (23/12): Shift, OLED 1, OLED 2, Aux;
                     // 9: Maiolica quadrata (24/12): BASE 150 x 150, PROT 160 x 160, quattro pulsanti Link;
                     // 10: scritte incise sul coperchio del modulo comandi (26/12): PAGE, SAVE, INPUT, SHIFT: BPM;
-                    // 11: nomi e shortcut scritti sul coperchio e sui tasti, solo disegno (26/12): SCRITTE
+                    // 11: nomi e shortcut scritti sul coperchio e sui tasti, solo disegno (26/12): SCRITTE;
+                    // 12: HOLD (Link 1 + 3) e BASE (Link 1 + 4) incisi, «+ shift: LOCK CELLS» disegnato sotto Aux (26/12)
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -1394,7 +1398,8 @@ function geomTaglio(s, f) {
   return g;
 }
 /* ----- incisioni del coperchio: lettere a contorno, tratto largo abbastanza per la stampa FDM (prof 0 = niente scritte) ----- */
-const INCISIONE = { prof: 0.6, tratto: 0.9, alt: 5.2, stacco: 1.2, aria: 2 };
+const INCISIONE = { prof: 0.6, tratto: 0.9, alt: 5.2, stacco: 1.2, aria: 2,
+  arcoSu: 11, arcoGiu: 6.2, gamba: 2.6 }; // archi: dal bordo dei pulsanti alla linea (sopra ci sono i nomi LINK), e quanto scendono i due capi
 /* ----- scritte sul coperchio, come una serigrafia: SOLO DISEGNO (niente STL, carta, CSV, lista pezzi, urti) -----
    Seguono il foro con quel nome, in qualunque scocca. mm; alt = altezza delle maiuscole. Significati: documenti/COMANDI.md, 2 e 2 ter.
    nome: sopra il foro, o sotto con «giu»; tondo: si sta fuori dal pomello; sotto: gli shortcut, una riga ciascuno. */
@@ -1405,9 +1410,10 @@ const SCRITTE = {
   pomelloGiu: 12.5, // sotto una manopola: in prospettiva, dall'alto, il pomello alto 17 copre un po' di più
   link: 3.2,       // i nomi dei Link un po' più in alto: accanto ci sono PAGE, SAVE e INPUT
   riga: 4.2,       // tra uno shortcut e quello sotto
+  margine: 3.5,    // una scritta lunga si sposta verso il centro per restare a tanto così dal bordo del coperchio
   alzate: 0.06,    // sopra la superficie, perché non sfarfallino
   comandi: {
-    'Shift': { nome: 'SHIFT', sotto: ['tap: CELL', 'hold: MENU'] }, 'Aux': { nome: 'AUX', sotto: ['+ white: SLOT', '+ black: CELLS'] },
+    'Shift': { nome: 'SHIFT', sotto: ['tap: CELL', 'hold: MENU'] }, 'Aux': { nome: 'AUX', sotto: ['+ white: SLOT', '+ black: CELLS', '+ shift: LOCK CELLS'] },
     'Finestra OLED 1': { nome: 'OLED 1', stile: 'schermo' }, 'Finestra OLED 2': { nome: 'OLED 2', stile: 'schermo' },
     'Link 1': { nome: 'LINK 1', stacco: 'link' }, 'Link 2': { nome: 'LINK 2', stacco: 'link' }, 'Link 3': { nome: 'LINK 3', stacco: 'link' }, 'Link 4': { nome: 'LINK 4', stacco: 'link' },
     'Encoder 1': { nome: 'MENU', tondo: true }, 'Encoder 2': { nome: 'CELL', tondo: true }, 'Volume': { nome: 'VOL', tondo: true }, 'Encoder 3': { nome: 'PAGES', tondo: true },
@@ -1423,13 +1429,16 @@ const LETTERE_INCISE = (() => {
   return {
     A: [W, [[0, 0], [T, 0], [T, 1.5], [W - T, 1.5], [W - T, 0], [W, 0], [W, H], [0, H]], q(T, 1.5 + T, W - T, H - T)],
     B: [W, [[0, 0], [W - .6, 0], [W, .6], [W, H / 2 - .4], [W - .4, H / 2], [W, H / 2 + .4], [W, H - .6], [W - .6, H], [0, H]], q(T, T, W - T, m0), q(T, m1, W - T, H - T)],
+    D: [W, [[0, 0], [W - 1, 0], [W, 1], [W, H - 1], [W - 1, H], [0, H]], [[T, T], [W - T - .5, T], [W - T, T + .5], [W - T, H - T - .5], [W - T - .5, H - T], [T, H - T]]],
     E: [W - .2, [[0, 0], [W - .2, 0], [W - .2, T], [T, T], [T, m0], [W - .6, m0], [W - .6, m1], [T, m1], [T, H - T], [W - .2, H - T], [W - .2, H], [0, H]]],
     F: [W - .2, [[0, 0], [T, 0], [T, m0], [W - .6, m0], [W - .6, m1], [T, m1], [T, H - T], [W - .2, H - T], [W - .2, H], [0, H]]],
     G: [W, [[0, 0], [W, 0], [W, m1 - .1], [W - 1.7, m1 - .1], [W - 1.7, m1 - T - .1], [W - T, m1 - T - .1], [W - T, T], [T, T], [T, H - T], [W, H - T], [W, H], [0, H]]],
     H: [W, [[0, 0], [T, 0], [T, m0], [W - T, m0], [W - T, 0], [W, 0], [W, H], [W - T, H], [W - T, m1], [T, m1], [T, H], [0, H]]],
     I: [T, q(0, 0, T, H)],
+    L: [W - .2, [[0, 0], [W - .2, 0], [W - .2, T], [T, T], [T, H], [0, H]]],
     M: [M, [[0, 0], [T, 0], [T, H - 1.7], [M / 2, H - 4.1], [M - T, H - 1.7], [M - T, 0], [M, 0], [M, H], [M - T, H], [M / 2, H - 2.4], [T, H], [0, H]]],
     N: [W + .2, [[0, 0], [T, 0], [T, H - s], [W + .2 - T, 0], [W + .2, 0], [W + .2, H], [W + .2 - T, H], [W + .2 - T, s], [T, H], [0, H]]],
+    O: [W, q(0, 0, W, H), q(T, T, W - T, H - T)],
     P: [W, [[0, 0], [T, 0], [T, 1.7], [W, 1.7], [W, H], [0, H]], q(T, 1.7 + T, W - T, H - T)],
     S: [W, [[0, 0], [W, 0], [W, m1], [T, m1], [T, H - T], [W, H - T], [W, H], [0, H], [0, m0], [W - T, m0], [W - T, T], [0, T]]],
     T: [W, [[(W - T) / 2, 0], [(W + T) / 2, 0], [(W + T) / 2, H - T], [W, H - T], [W, H], [0, H], [0, H - T], [(W - T) / 2, H - T]]],
@@ -1461,6 +1470,17 @@ function sagomeIncise(s) {
       if (u1 - u0 < 3) continue;
       out.push({ fuori: [[u0, -a.v - t], [u1, -b.v - t], [u1, -b.v + t], [u0, -a.v + t]], dentro: [] });
       scrivi(i.testo, (u0 + u1) / 2, v - t - 1.5);
+    } else if (i.arco) {
+      const [a, b] = i.arco.map(foro);
+      if (!a || !b) continue;
+      const su = i.lato !== 'giu', A = ingombroForo(a), B = ingombroForo(b), t = I.tratto / 2, m = (a.u + b.u) / 2;
+      const v = su ? Math.min(A.v0, B.v0) - I.arcoSu : Math.max(A.v1, B.v1) + I.arcoGiu, g = su ? I.gamba : -I.gamba; // v cresce verso il davanti
+      const largo = [...i.testo].reduce((x, c) => x + (LETTERE_INCISE[c] || LETTERE_INCISE[' '])[0] + I.stacco, -I.stacco) / 2 + I.aria;
+      for (const [u, verso] of [[a.u, 1], [b.u, -1]]) { // una L: la gamba verso il pulsante, poi la linea fino alla scritta
+        const w = m - verso * largo;
+        out.push({ fuori: [[u - verso * t, -(v + g)], [u + verso * t, -(v + g)], [u + verso * t, -(v + Math.sign(g) * t)], [w, -(v + Math.sign(g) * t)], [w, -(v - Math.sign(g) * t)], [u - verso * t, -(v - Math.sign(g) * t)]], dentro: [] });
+      }
+      scrivi(i.testo, m, v + I.alt / 2);
     } else if (i.sotto) { const f = foro(i.sotto); if (f) scrivi(i.testo, f.u, f.v + 9.5 + I.alt); } // 9,5: fuori dal pomello
   }
   return out;
@@ -1731,7 +1751,8 @@ function disegnaScritte(s, v) {
     mat.opacity = op; Object.assign(m.userData, { matCondiviso: true, riquadro }); v.gS.add(m);
   };
   const scrivi = (testo, stile, u, piede, z = zc) => { // centrata in u, piede delle lettere in v = piede
-    const t = scrittaPiana(testo, stile);
+    const t = scrittaPiana(testo, stile), lim = s.guscio.larg - C.margine - t.largo / 2;
+    if (stile === 'shortcut') u = Math.max(C.margine + t.largo / 2, Math.min(lim, u));
     metti(new THREE.PlaneGeometry(t.w, t.h), t.mat, u, -piede - t.giu + t.h / 2, z, { testo, u0: u - t.largo / 2, u1: u + t.largo / 2, v0: piede - C[stile].alt, v1: piede + t.sotto });
   };
   const inc = sagomeIncise(s);
@@ -2369,6 +2390,7 @@ function sistemaStato(o) {
   if ((o.versione || 1) < 9) aggiornaVersione9(o);
   if ((o.versione || 1) < 10) aggiornaVersione10(o);
   if (o.versione < 11) o.versione = 11; // scritte sul guscio: solo disegno, niente da cambiare nel progetto (vista.scritte manca = accese)
+  if (o.versione < 12) aggiornaVersione12(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2500,6 +2522,14 @@ function aggiornaVersione10(o) {
   for (const s of o.scocche || []) if (!s.incisioni && s.fori?.some(f => f.nome === 'Link 1') && s.fori.some(f => f.nome === 'Encoder 3')) { s.incisioni = clona(inc); n++; }
   o.versione = 10;
   if (n) avvisa('Versione 10: scritte incise sul coperchio (PAGE, SAVE, INPUT, SHIFT: BPM). Fori e pezzi non sono stati toccati.');
+}
+// versione 12 (26/12/2026): HOLD e BASE incisi. Le prende chi ha già le scritte della 10; seguono i fori. Nient'altro cambia.
+function aggiornaVersione12(o) {
+  const inc = window.DATI_MAIOLICA.scocche.find(s => s.id === 'comandi').incisioni.filter(i => i.arco);
+  let n = 0;
+  for (const s of o.scocche || []) if (s.incisioni?.some(i => i.tra) && !s.incisioni.some(i => i.arco)) { s.incisioni.push(...clona(inc)); n++; }
+  o.versione = 12;
+  if (n) avvisa('Versione 12: HOLD e BASE incisi sul coperchio. Fori e pezzi non sono stati toccati.');
 }
 let avvisoCaricamento = null;
 

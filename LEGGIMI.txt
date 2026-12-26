@@ -286,6 +286,12 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     sotto Encoder 3. Profonde 0,6 (sotto restano 1,4), tratto 0,9, lettere
     alte 5,2: misure in INCISIONE, prof 0 = niente scritte. Seguono i fori.
     I progetti salvati con quei fori le prendono all'apertura.
+  - versione 12 (26/12/2026): altre due scritte incise, BASE e PROT: HOLD (Link 1
+    + Link 3, linea sopra i nomi LINK) e BASE (Link 1 + Link 4, linea sotto i
+    pulsanti). Stesse misure della 10, distanze arcoSu, arcoGiu e gamba in
+    INCISIONE; seguono i fori, e i progetti salvati con le scritte della 10 le
+    prendono all'apertura. Sotto Aux la riga «+ shift: LOCK CELLS», solo disegnata:
+    incisa non ci sta. Foto in viste_v12.
   - versione 11 (26/12/2026): scritte sul guscio, SOLO DISEGNO (niente in STL,
     Carta 1:1, CSV, lista pezzi, urti). Sul coperchio i nomi dei comandi e, in
     color cotto, gli shortcut (sotto Shift e Aux) e le incisioni della
