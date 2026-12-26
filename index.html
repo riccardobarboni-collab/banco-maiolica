@@ -52,11 +52,11 @@ window.DATI_MAIOLICA = (function () {
   // (repository maiolica-strumento): se cambia una, si cambia anche l'altra. Il pannello di destra la mostra quando si
   // sceglie il pezzo o il suo foro; «nome» = etichetta del pezzo nel modulo comandi.
   const comandi = [
-    { nome: 'Shift', sigla: 'SHIFT', foro: 'Shift', pin: 'GP27', fa: 'breve: come il clic di Encoder 2 (cella); tenuto mezzo secondo: come il clic di Encoder 1 (menu / info)' },
+    { nome: 'Shift', sigla: 'SHIFT', foro: 'Shift', pin: 'GP27', fa: 'breve: come il clic di Encoder 2 (cella); tenuto mezzo secondo e lasciato: come il clic di Encoder 1 (menu / info); tenuto mentre si gira Encoder 3: BPM' },
     { nome: 'OLED 1', sigla: 'OLED_MENU', foro: 'Finestra OLED 1', pin: 'GP4 SDA, GP5 SCL', fa: 'menu (le 10 celle della schermata) o info generali' },
     { nome: 'OLED 2', sigla: 'OLED_PAGINA', foro: 'Finestra OLED 2', pin: 'GP2 SDA, GP3 SCL', fa: 'parametri della cella scelta, pagina per pagina' },
     { nome: 'Aux', sigla: 'AUX', foro: 'Aux', pin: 'GP9', fa: 'l\'Aux dell\'Organelle, da tenere insieme ai tasti' },
-    ...['GP18', 'GP19', 'GP28', 'GP20'].map((pin, i) => ({ nome: 'Link ' + (i + 1), sigla: 'LINK' + (i + 1), foro: 'Link ' + (i + 1), pin, fa: 'quick link ' + (i + 1) + ': la sua azione appena premuto; su un valore lo prende, poi Encoder 2 lo cambia' })),
+    ...['GP18', 'GP19', 'GP28', 'GP20'].map((pin, i) => ({ nome: 'Link ' + (i + 1), sigla: 'LINK' + (i + 1), foro: 'Link ' + (i + 1), pin, fa: 'quick link ' + (i + 1) + ': la sua azione appena premuto; su un valore lo prende, poi Encoder 2 lo cambia. Insieme al vicino: ' + ['1 + 2 = PAGE', '1 + 2 = PAGE, 2 + 3 = SAVE', '2 + 3 = SAVE, 3 + 4 = INPUT', '3 + 4 = INPUT'][i] })),
     { nome: 'Encoder 1', sigla: 'ENC_MENU', foro: 'Encoder 1', pin: 'GP6 A, GP7 B, GP8 clic', fa: 'girato: schermata del menu; clic: OLED 1 passa da menu a info e ritorno' },
     { nome: 'Encoder 2', sigla: 'ENC_CELLA', foro: 'Encoder 2', pin: 'GP14 A, GP15 B, GP17 clic', fa: 'girato: si muove tra le celle; clic: sceglie la cella e la apre su OLED 2' },
     { nome: 'Pot Volume', sigla: 'POT_VOLUME', foro: 'Volume', pin: '74HC4051 canale 6', fa: 'solo il volume' },
@@ -67,6 +67,14 @@ window.DATI_MAIOLICA = (function () {
   // e il volume; poi le 4 manopole. Le ultime tre righe hanno le stesse 4 colonne, Shift e Aux stanno più in fuori.
   const COL = [24, 58, 92, 126], X_SHIFT = 15, X_AUX = 135, Y_SCHERMI = 30, Y_LINK = 66, Y_ENCODER = 97, Y_MANOPOLE = 127, X_OLED = [56, 94];
   const LINK = COL.map((x, i) => ['Link ' + (i + 1), x]);
+
+  // Incisioni del coperchio (26/12/2026): seguono i fori con questi nomi. «tra» = linea che unisce i due fori con la scritta sopra; «sotto» = scritta sotto il foro
+  const incisioniComandi = [
+    { tra: ['Link 1', 'Link 2'], testo: 'PAGE' },
+    { tra: ['Link 2', 'Link 3'], testo: 'SAVE' },
+    { tra: ['Link 3', 'Link 4'], testo: 'INPUT' },
+    { sotto: 'Encoder 3', testo: 'SHIFT: BPM' },
+  ];
 
   // ---------- Modulo comandi ----------
   const foriComandi = [
@@ -107,7 +115,7 @@ window.DATI_MAIOLICA = (function () {
     { id: 'comandi', nome: 'Modulo comandi', ox: 0,
       guscio: { larg: 150, prof: 150, alt: 32, pareti: 2, coperchio: 2, raggio: 6 },
       fondo: { modo: 'sotto', segue: true, larg: 150, prof: 150, spess: 2, raggio: 6 },
-      fori: foriComandi },
+      fori: foriComandi, incisioni: incisioniComandi },
     { id: 'tasti', nome: 'Modulo tasti', ox: 165,
       guscio: { larg: 150, prof: 150, alt: 32, pareti: 2, coperchio: 2, raggio: 6 },
       fondo: { modo: 'sotto', segue: true, larg: 150, prof: 150, spess: 2, raggio: 6 },
@@ -753,16 +761,18 @@ function sistemaLib(l) {
   return Object.assign({ id: uid(), nome: 'Pezzo', breve: '', negozio: '', link: '', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#888888', appeso: null, note: '', forme: [] }, l);
 }
 function vistaPredefinita() {
-  return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true };
+  return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true, scritte: true };
 }
 
-const VERSIONE = 9; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+const VERSIONE = 11; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
                     // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
                     // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi);
                     // 6: HiFiBerry coi cavetti infilati sui dentini (20 mm liberi sopra il connettore), comandi PROT alto 43;
                     // 7: comandi nuovi (22/12): 3 encoder, volume, 4 manopole, un solo Aux; tabella dei comandi nei dati;
                     // 8: pulsante Shift nella prima riga (23/12): Shift, OLED 1, OLED 2, Aux;
-                    // 9: Maiolica quadrata (24/12): BASE 150 x 150, PROT 160 x 160, quattro pulsanti Link
+                    // 9: Maiolica quadrata (24/12): BASE 150 x 150, PROT 160 x 160, quattro pulsanti Link;
+                    // 10: scritte incise sul coperchio del modulo comandi (26/12): PAGE, SAVE, INPUT, SHIFT: BPM;
+                    // 11: nomi e shortcut scritti sul coperchio e sui tasti, solo disegno (26/12): SCRITTE
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -1383,6 +1393,87 @@ function geomTaglio(s, f) {
   g.applyMatrix4(matFaccia(F, f.u, f.v, 0, true));
   return g;
 }
+/* ----- incisioni del coperchio: lettere a contorno, tratto largo abbastanza per la stampa FDM (prof 0 = niente scritte) ----- */
+const INCISIONE = { prof: 0.6, tratto: 0.9, alt: 5.2, stacco: 1.2, aria: 2 };
+/* ----- scritte sul coperchio, come una serigrafia: SOLO DISEGNO (niente STL, carta, CSV, lista pezzi, urti) -----
+   Seguono il foro con quel nome, in qualunque scocca. mm; alt = altezza delle maiuscole. Significati: documenti/COMANDI.md, 2 e 2 ter.
+   nome: sopra il foro, o sotto con «giu»; tondo: si sta fuori dal pomello; sotto: gli shortcut, una riga ciascuno. */
+const SCRITTE = {
+  nome: { alt: 3, colore: '#14213d' }, schermo: { alt: 2.3, colore: '#14213d' }, shortcut: { alt: 2.3, colore: '#b23a0e' }, nota: { alt: 3.6, colore: '#14213d' },
+  stacco: 1.6,     // tra il bordo del foro e la scritta
+  pomello: 9.5,    // dal centro di un encoder o di una manopola: fuori dal pomello (raggio 7,5)
+  pomelloGiu: 12.5, // sotto una manopola: in prospettiva, dall'alto, il pomello alto 17 copre un po' di più
+  link: 3.2,       // i nomi dei Link un po' più in alto: accanto ci sono PAGE, SAVE e INPUT
+  riga: 4.2,       // tra uno shortcut e quello sotto
+  alzate: 0.06,    // sopra la superficie, perché non sfarfallino
+  comandi: {
+    'Shift': { nome: 'SHIFT', sotto: ['tap: CELL', 'hold: MENU'] }, 'Aux': { nome: 'AUX', sotto: ['+ white: SLOT', '+ black: CELLS'] },
+    'Finestra OLED 1': { nome: 'OLED 1', stile: 'schermo' }, 'Finestra OLED 2': { nome: 'OLED 2', stile: 'schermo' },
+    'Link 1': { nome: 'LINK 1', stacco: 'link' }, 'Link 2': { nome: 'LINK 2', stacco: 'link' }, 'Link 3': { nome: 'LINK 3', stacco: 'link' }, 'Link 4': { nome: 'LINK 4', stacco: 'link' },
+    'Encoder 1': { nome: 'MENU', tondo: true }, 'Encoder 2': { nome: 'CELL', tondo: true }, 'Volume': { nome: 'VOL', tondo: true }, 'Encoder 3': { nome: 'PAGES', tondo: true },
+    'Manopola 1': { nome: 'KNOB 1', tondo: true, giu: true }, 'Manopola 2': { nome: 'KNOB 2', tondo: true, giu: true },
+    'Manopola 3': { nome: 'KNOB 3', tondo: true, giu: true }, 'Manopola 4': { nome: 'KNOB 4', tondo: true, giu: true },
+  },
+  tasti: /^(Do|Re|Mi|Fa|Sol|La|Si)#?\d$/, // tra un foro e l'altro ci sono 2 mm: il nome va sulla faccia del tasto (senza piastrella, nel foro)
+};
+// lettera -> [larghezza, contorno, buchi interni...], mm, origine in basso a sinistra
+const LETTERE_INCISE = (() => {
+  const T = INCISIONE.tratto, H = INCISIONE.alt, W = 3.5, m0 = (H - T) / 2, m1 = (H + T) / 2;
+  const q = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c = W / 2 + 0.1, d = 1.05, M = 5, s = 1.9;
+  return {
+    A: [W, [[0, 0], [T, 0], [T, 1.5], [W - T, 1.5], [W - T, 0], [W, 0], [W, H], [0, H]], q(T, 1.5 + T, W - T, H - T)],
+    B: [W, [[0, 0], [W - .6, 0], [W, .6], [W, H / 2 - .4], [W - .4, H / 2], [W, H / 2 + .4], [W, H - .6], [W - .6, H], [0, H]], q(T, T, W - T, m0), q(T, m1, W - T, H - T)],
+    E: [W - .2, [[0, 0], [W - .2, 0], [W - .2, T], [T, T], [T, m0], [W - .6, m0], [W - .6, m1], [T, m1], [T, H - T], [W - .2, H - T], [W - .2, H], [0, H]]],
+    F: [W - .2, [[0, 0], [T, 0], [T, m0], [W - .6, m0], [W - .6, m1], [T, m1], [T, H - T], [W - .2, H - T], [W - .2, H], [0, H]]],
+    G: [W, [[0, 0], [W, 0], [W, m1 - .1], [W - 1.7, m1 - .1], [W - 1.7, m1 - T - .1], [W - T, m1 - T - .1], [W - T, T], [T, T], [T, H - T], [W, H - T], [W, H], [0, H]]],
+    H: [W, [[0, 0], [T, 0], [T, m0], [W - T, m0], [W - T, 0], [W, 0], [W, H], [W - T, H], [W - T, m1], [T, m1], [T, H], [0, H]]],
+    I: [T, q(0, 0, T, H)],
+    M: [M, [[0, 0], [T, 0], [T, H - 1.7], [M / 2, H - 4.1], [M - T, H - 1.7], [M - T, 0], [M, 0], [M, H], [M - T, H], [M / 2, H - 2.4], [T, H], [0, H]]],
+    N: [W + .2, [[0, 0], [T, 0], [T, H - s], [W + .2 - T, 0], [W + .2, 0], [W + .2, H], [W + .2 - T, H], [W + .2 - T, s], [T, H], [0, H]]],
+    P: [W, [[0, 0], [T, 0], [T, 1.7], [W, 1.7], [W, H], [0, H]], q(T, 1.7 + T, W - T, H - T)],
+    S: [W, [[0, 0], [W, 0], [W, m1], [T, m1], [T, H - T], [W, H - T], [W, H], [0, H], [0, m0], [W - T, m0], [W - T, T], [0, T]]],
+    T: [W, [[(W - T) / 2, 0], [(W + T) / 2, 0], [(W + T) / 2, H - T], [W, H - T], [W, H], [0, H], [0, H - T], [(W - T) / 2, H - T]]],
+    U: [W, [[0, 0], [W, 0], [W, H], [W - T, H], [W - T, T], [T, T], [T, H], [0, H]]],
+    V: [2 * c, [[c - .5, 0], [c + .5, 0], [2 * c, H], [2 * c - d, H], [c, H - (c - d) * H / (c - .5)], [d, H], [0, H]]],
+    ':': [T, q(0, .8, T, .8 + T), q(0, 3.2, T, 3.2 + T)], // due punti: due contorni, vedi sagomeIncise
+    ' ': [.6],
+  };
+})();
+// contorni di tutte le incisioni di una scocca, in coordinate three del coperchio (y = -v): [{ fuori: [[x, y]...], dentro: [contorni] }]
+function sagomeIncise(s) {
+  const I = INCISIONE, out = [];
+  if (!s.incisioni || !I.prof || s.guscio.coperchio - I.prof < 1.2) return out; // sotto la scritta il coperchio resta spesso almeno 1,2
+  const foro = n => s.fori.find(f => f.nome === n && f.faccia === 'coperchio');
+  const scrivi = (testo, u, v) => { // centrata in u, piede delle lettere in v
+    const L = [...testo].map(c => LETTERE_INCISE[c] || LETTERE_INCISE[' ']);
+    let x = u - (L.reduce((a, l) => a + l[0], 0) + I.stacco * (L.length - 1)) / 2;
+    L.forEach(([w, ...cc], k) => {
+      const g = cc.map(c => c.map(([a, b]) => [x + a, b - v]));
+      if (testo[k] === ':') g.forEach(c => out.push({ fuori: c, dentro: [] })); else if (g.length) out.push({ fuori: g[0], dentro: g.slice(1) });
+      x += w + I.stacco;
+    });
+  };
+  for (const i of s.incisioni) {
+    if (i.tra) {
+      const [a, b] = i.tra.map(foro);
+      if (!a || !b) continue;
+      const u0 = ingombroForo(a).u1 + I.aria, u1 = ingombroForo(b).u0 - I.aria, v = (a.v + b.v) / 2, t = I.tratto / 2;
+      if (u1 - u0 < 3) continue;
+      out.push({ fuori: [[u0, -a.v - t], [u1, -b.v - t], [u1, -b.v + t], [u0, -a.v + t]], dentro: [] });
+      scrivi(i.testo, (u0 + u1) / 2, v - t - 1.5);
+    } else if (i.sotto) { const f = foro(i.sotto); if (f) scrivi(i.testo, f.u, f.v + 9.5 + I.alt); } // 9,5: fuori dal pomello
+  }
+  return out;
+}
+const contorno = (p, Tipo = THREE.Shape) => new Tipo(p.map(([x, y]) => new THREE.Vector2(x, y)));
+const zIncisa = s => s.guscio.alt - INCISIONE.prof;
+// coperchio con le incisioni: una lastra intera sotto e una sopra, con le lettere ritagliate; le isole (dentro A, P, B) tornano piene
+function lastraIncisa(sagoma, inc, z0, z1, z2) {
+  const su = sagoma.clone(); su.holes = [...sagoma.holes, ...inc.map(i => contorno(i.fuori, THREE.Path))];
+  const pz = [estrudi(sagoma, z0, z1, 16), estrudi(su, z1, z2, 16), ...inc.flatMap(i => i.dentro.map(c => estrudi(contorno(c), z1, z2)))];
+  const g = mergeGeometries(pz.map(x => x.index ? x.toNonIndexed() : x)); pz.forEach(x => x.dispose());
+  return g;
+}
 let valutatore = null;
 function sottrai(base, tagli) {
   if (!valutatore) { valutatore = new CSG.Evaluator(); valutatore.attributes = ['position', 'normal']; valutatore.useGroups = false; }
@@ -1434,7 +1525,8 @@ function calcolaGuscio(s, preciso = false) {
       if (f.forma === 'cerchio') { const h = new THREE.Path(); h.absarc(f.u, -f.v, f.d / 2, 0, Math.PI * 2, true); sagoma.holes.push(h); }
       else sagoma.holes.push(rettArrot(f.u - f.larg / 2, -f.v - f.alt / 2, f.larg, f.alt, f.raggio));
     }
-    let cop = estrudi(sagoma, G.alt - G.coperchio, G.alt, 16);
+    const inc = sagomeIncise(s);
+    let cop = inc.length ? lastraIncisa(sagoma, inc, G.alt - G.coperchio, zIncisa(s), G.alt) : estrudi(sagoma, G.alt - G.coperchio, G.alt, 16);
     if (sporchi.length) { const c = sottrai(cop, sporchi.map(f => geomTaglio(s, f))); cop.dispose(); cop = c; }
     const z1 = G.alt - G.coperchio;
     const foriPar = s.fori.filter(f => ['retro', 'davanti', 'sinistra', 'destra'].includes(f.faccia));
@@ -1489,6 +1581,7 @@ function calcolaGuscio(s, preciso = false) {
       if (foriPar.length) { const c = sottrai(pareti, foriPar.map(f => geomTaglio(s, f))); pareti.dispose(); pareti = c; }
     }
     const geo = mergeGeometries([cop, pareti].map(g => g.index ? g.toNonIndexed() : g)); cop.dispose(); pareti.dispose();
+    if (inc.length) geo.userData.giunta = zIncisa(s);
     ultimoCSG = performance.now() - t0;
     return geo;
   }
@@ -1503,7 +1596,7 @@ function calcolaGuscio(s, preciso = false) {
   }
   const int = estrudi(forInt, zb - 1, G.alt - G.coperchio);
   const t0 = performance.now();
-  const geo = sottrai(est, [int, ...s.fori.filter(f => f.faccia !== 'fondo').map(f => geomTaglio(s, f))]);
+  const geo = sottrai(est, [int, ...s.fori.filter(f => f.faccia !== 'fondo').map(f => geomTaglio(s, f)), ...sagomeIncise(s).map(i => { const h = contorno(i.fuori); h.holes = i.dentro.map(c => contorno(c, THREE.Path)); return estrudi(h, zIncisa(s), G.alt + 1); })]);
   ultimoCSG = performance.now() - t0;
   est.dispose();
   return geo;
@@ -1524,7 +1617,7 @@ function calcolaFondo(s) {
   if (!CSG || !fori.length) return g;
   const r = sottrai(g, fori.map(f => geomTaglio(s, f))); g.dispose(); return r;
 }
-const chiaveGuscio = s => JSON.stringify([s.guscio, s.fondo.modo, s.fondo.spess, s.fori.filter(f => f.faccia !== 'fondo').map(f => [f.faccia, f.forma, f.d, f.larg, f.alt, f.raggio, f.u, f.v])]);
+const chiaveGuscio = s => JSON.stringify([s.guscio, sagomeIncise(s), s.fondo.modo, s.fondo.spess, s.fori.filter(f => f.faccia !== 'fondo').map(f => [f.faccia, f.forma, f.d, f.larg, f.alt, f.raggio, f.u, f.v])]);
 const chiaveFondo = s => { dimFondo(s); return JSON.stringify([s.guscio, s.fondo, s.fori.filter(f => f.faccia === 'fondo').map(f => [f.forma, f.d, f.larg, f.alt, f.raggio, f.u, f.v])]); };
 const cache = {}; // per scocca: geometrie già tagliate
 
@@ -1550,6 +1643,12 @@ function geomGuscio(s) {
 function impostaGuscio(c, geo, k) {
   const vecchie = [c.geoG, c.spigoliG];
   c.geoG = geo; c.spigoliG = new THREE.EdgesGeometry(geo, 25); c.kG = k;
+  const zg = geo.userData.giunta; // piano dove si toccano le due lastre del coperchio inciso: lì niente righe
+  if (zg !== undefined) {
+    const a = c.spigoliG.attributes.position.array, via = i => Math.abs(a[i + 2] - zg) < 1e-3 && Math.abs(a[i + 5] - zg) < 1e-3, buoni = [];
+    for (let i = 0; i < a.length; i += 6) if (!via(i)) buoni.push(...a.slice(i, i + 6));
+    c.spigoliG.setAttribute('position', new THREE.Float32BufferAttribute(buoni, 3));
+  }
   setTimeout(() => vecchie.forEach(g => g && g.dispose()), 0);
 }
 function geomFondo(s) {
@@ -1599,12 +1698,61 @@ function costruisciScocca(s) {
   v.gr.add(lr, ld, ln);
   v.mG = new THREE.Group(); v.gG.add(v.mG);
   v.mF = new THREE.Group(); v.gr.add(v.mF);
+  v.gS = new THREE.Group(); v.gG.add(v.gS);
   disegnaMarcatori(s, v);
   v.gP = new THREE.Group(); v.gr.add(v.gP);
   for (const p of pezziDi(s)) { const o = oggettoPezzo(p); v.gP.add(o); v.oggetti.set(p.id, o); }
   return v;
 }
+/* ----- scritte sul guscio (SCRITTE) ----- */
+const matScritte = new Map(); // testo|stile -> { mat, w, h, largo }: una texture per scritta, tenuta
+const matIncise = new THREE.MeshBasicMaterial({ color: SCRITTE.shortcut.colore, transparent: true, depthWrite: false, clippingPlanes: taglio, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 });
+function scrittaPiana(testo, stile) {
+  const k = testo + '|' + stile, gia = matScritte.get(k); if (gia) return gia;
+  const { alt, colore } = SCRITTE[stile], c = document.createElement('canvas'), ctx = c.getContext('2d');
+  const font = '600 96px system-ui, "Segoe UI", sans-serif', bordo = 12; ctx.font = font;
+  const cap = ctx.measureText('H').actualBoundingBoxAscent, m = ctx.measureText(testo), giu = Math.ceil(m.actualBoundingBoxDescent) + bordo;
+  c.width = Math.ceil(m.width) + 2 * bordo; c.height = Math.ceil(Math.max(cap, m.actualBoundingBoxAscent)) + bordo + giu;
+  ctx.font = font; ctx.fillStyle = colore; ctx.fillText(testo, bordo, c.height - giu);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const mm = alt / cap; // mm per punto
+  const x = { w: c.width * mm, h: c.height * mm, giu: giu * mm, largo: m.width * mm, sotto: Math.max(0, m.actualBoundingBoxDescent) * mm,
+    mat: new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, clippingPlanes: taglio, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }) };
+  matScritte.set(k, x); return x;
+}
+function disegnaScritte(s, v) {
+  [...v.gS.children].forEach(smonta);
+  const vs = S.vista, C = SCRITTE;
+  v.gS.visible = vs.scritte !== false && vs.guscio !== 'nascosto';
+  if (!v.gS.visible) return;
+  const zc = s.guscio.alt, op = vs.guscio === 'trasparente' ? vs.opacita : 1;
+  const metti = (geo, mat, x, y, z, riquadro) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z + C.alzate); m.renderOrder = 3; m.layers.set(1); // livello 1: i clic non le vedono
+    mat.opacity = op; Object.assign(m.userData, { matCondiviso: true, riquadro }); v.gS.add(m);
+  };
+  const scrivi = (testo, stile, u, piede, z = zc) => { // centrata in u, piede delle lettere in v = piede
+    const t = scrittaPiana(testo, stile);
+    metti(new THREE.PlaneGeometry(t.w, t.h), t.mat, u, -piede - t.giu + t.h / 2, z, { testo, u0: u - t.largo / 2, u1: u + t.largo / 2, v0: piede - C[stile].alt, v1: piede + t.sotto });
+  };
+  const inc = sagomeIncise(s);
+  if (inc.length) metti(new THREE.ShapeGeometry(inc.map(i => { const h = contorno(i.fuori); h.holes = i.dentro.map(c => contorno(c, THREE.Path)); return h; })), matIncise, 0, 0, zc);
+  let coperti = null; // i pezzi appoggiati sul coperchio, solo se servono
+  for (const f of s.fori) {
+    if (f.faccia !== 'coperchio') continue;
+    const d = C.comandi[f.nome];
+    if (d) {
+      const b = ingombroForo(f), st = d.stile || 'nome', su = d.tondo ? f.v - C.pomello : b.v0 - C[d.stacco || 'stacco'], giu = d.tondo ? f.v + C.pomelloGiu : b.v1 + C.stacco;
+      scrivi(d.nome, st, f.u, d.giu ? giu + C[st].alt : su);
+      (d.sotto || []).forEach((t, i) => scrivi(t, 'shortcut', f.u, giu + C.shortcut.alt + i * C.riga));
+    } else if (C.tasti.test(f.nome)) {
+      coperti ||= pezziDi(s).filter(p => appesoCoperchio(p) && pezzoVisibile(p)).map(geoPezzo).filter(g => g.max.z > zc);
+      const z = Math.max(zc, ...coperti.filter(g => g.min.x < f.u && g.max.x > f.u && g.min.y < f.v && g.max.y > f.v).map(g => g.max.z));
+      scrivi(f.nome, 'nota', f.u, f.v + C.nota.alt / 2, z);
+    }
+  }
+}
 function disegnaMarcatori(s, v) {
+  disegnaScritte(s, v);
   for (const g of [v.mG, v.mF]) [...g.children].forEach(smonta);
   for (const f of s.fori) {
     const F = basisFaccia(s, f.faccia);
@@ -1714,6 +1862,7 @@ function applicaVista() {
     v.spigoliGuscio.visible = vs.guscio !== 'nascosto';
     v.mG.visible = vs.guscio !== 'nascosto';
     v.gG.position.z = vs.esploso;
+    if (scocca(id)) disegnaScritte(scocca(id), v);
   }
   taglio.length = 0;
   const s = attiva();
@@ -2218,6 +2367,8 @@ function sistemaStato(o) {
   if ((o.versione || 1) < 7) aggiornaVersione7(o);
   if ((o.versione || 1) < 8) aggiornaVersione8(o);
   if ((o.versione || 1) < 9) aggiornaVersione9(o);
+  if ((o.versione || 1) < 10) aggiornaVersione10(o);
+  if (o.versione < 11) o.versione = 11; // scritte sul guscio: solo disegno, niente da cambiare nel progetto (vista.scritte manca = accese)
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2341,6 +2492,14 @@ function aggiornaVersione9(o) {
   const { parti } = allineaLibreria(o, window.DATI_MAIOLICA.libPrima9);
   o.versione = 9;
   if (parti.length) avvisa(`Libreria versione 9 (Maiolica quadrata, pulsanti Link 1-4): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati. Per le scocche quadrate: «Nuovo» → MAIOLICA PROT o BASE.`);
+}
+// versione 10 (26/12/2026): scritte incise tra i Link e sotto Encoder 3. Le prende chi ha quei fori; seguono i fori, anche spostati. Nient'altro cambia.
+function aggiornaVersione10(o) {
+  const inc = window.DATI_MAIOLICA.scocche.find(s => s.id === 'comandi').incisioni;
+  let n = 0;
+  for (const s of o.scocche || []) if (!s.incisioni && s.fori?.some(f => f.nome === 'Link 1') && s.fori.some(f => f.nome === 'Encoder 3')) { s.incisioni = clona(inc); n++; }
+  o.versione = 10;
+  if (n) avvisa('Versione 10: scritte incise sul coperchio (PAGE, SAVE, INPUT, SHIFT: BPM). Fori e pezzi non sono stati toccati.');
 }
 let avvisoCaricamento = null;
 
@@ -2847,6 +3006,7 @@ function pannelloScocca() {
       el('div', { class: 'tenue' }, vivo(() => CSG ? `fori tagliati: ${s.fori.length} (ultimo calcolo ${fmt(ultimoCSG, 0)} ms)` : 'CSG non caricato: fori solo disegnati'))),
     el('h3', {}, 'Vista'),
     campoSel('Guscio', [['visibile', 'visibile'], ['trasparente', 'trasparente'], ['nascosto', 'nascosto']], () => vs.guscio, v => { vs.guscio = v; }, () => { applicaVista(); salvaLocale(); }),
+    el('div', { class: 'riga senza' }, el('label', {}, ''), el('label', { title: 'Nomi dei comandi e dei tasti e shortcut disegnati sul guscio (non vanno nello STL)' }, el('input', { type: 'checkbox', checked: vs.scritte !== false, onchange: e => { vs.scritte = e.target.checked; applicaVista(); salvaLocale(); } }), ' Scritte')),
     campoNum('Opacità', () => vs.opacita, v => { vs.opacita = Math.min(1, Math.max(0.05, v)); }, { min: 0.05, max: 1, passo: 0.05, unita: '', dopo: () => applicaVista() }),
     campoNum('Esploso (alza il guscio)', () => vs.esploso, v => { vs.esploso = Math.max(0, v); }, { min: 0, max: 80, passo: 1 }),
     campoSel('Sezione', [['no', 'nessuna'], ['x', 'piano su X'], ['y', 'piano su Y']], () => vs.sezione, v => { vs.sezione = v; }, () => { applicaVista(); }),

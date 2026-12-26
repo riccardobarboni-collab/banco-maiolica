@@ -281,6 +281,21 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     comandi già sistemato resta com'è. «Aggiungi a PROT i pezzi che mancano»
     su un PROT della versione 7 aggiunge Shift, ma l'OLED 1 è ancora al posto
     di prima e lo tocca (3 rossi): per la riga nuova «Nuovo» → MAIOLICA PROT.
+  - versione 10 (26/12/2026): scritte incise sul coperchio del modulo comandi,
+    BASE e PROT: PAGE, SAVE, INPUT sulle linee tra i Link vicini, SHIFT: BPM
+    sotto Encoder 3. Profonde 0,6 (sotto restano 1,4), tratto 0,9, lettere
+    alte 5,2: misure in INCISIONE, prof 0 = niente scritte. Seguono i fori.
+    I progetti salvati con quei fori le prendono all'apertura.
+  - versione 11 (26/12/2026): scritte sul guscio, SOLO DISEGNO (niente in STL,
+    Carta 1:1, CSV, lista pezzi, urti). Sul coperchio i nomi dei comandi e, in
+    color cotto, gli shortcut (sotto Shift e Aux) e le incisioni della
+    versione 10; sui tasti il nome della nota, sulla faccia del tasto perché
+    tra un foro e l'altro ci sono 2 mm. Casella «Scritte» sotto «Guscio»
+    (scheda Scocca, Vista), accesa di base; col guscio trasparente si
+    attenuano, nascosto spariscono. Seguono i fori con quel nome, anche nei
+    progetti salvati, che non cambiano. Testi, colori e misure: costante
+    SCRITTE, accanto a INCISIONE. I significati sono quelli di COMANDI: se
+    cambia un comando si cambia anche qui.
   - versione 9 (24/12/2026): Maiolica quadrata (BASE 150 x 150, PROT
     160 x 160) e quattro pulsanti Link. In libreria 30 pulsanti usati su 30, 6
     basette e 6 tasti stampati. Le misure nuove sono solo nei modelli: un
