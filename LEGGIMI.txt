@@ -3,9 +3,9 @@ BANCO MAIOLICA
 
 Due file, stesso programma:
 
-  banco_maiolica.html          piccolo (150 kB), serve internet (scarica Three.js
+  banco_maiolica.html          piccolo (375 kB), serve internet (scarica Three.js
                                da cdn.jsdelivr.net)
-  banco_maiolica_offline.html  grande (3,7 MB), funziona anche senza internet
+  banco_maiolica_offline.html  grande (3,8 MB), funziona anche senza internet
 
 Online (da condividere): https://riccardobarboni-collab.github.io/banco-maiolica/
 (repository pubblico github.com/riccardobarboni-collab/banco-maiolica: c'è solo
@@ -236,7 +236,27 @@ modelli non cambiano mai.
       bene solo quella in uso (49, senza urti). Le altre sono da sistemare:
       con la millefori intera i due distanziali davanti della
       HiFiBerry cadono fuori dalla scheda (il controllo degli urti non lo dice).
-  Nella scheda «Scocca» c'è il promemoria dei cavi.
+    - Microfono interno (versione 15) sotto il coperchio, tra i due OLED e il
+      retro: foro Ø 2 (2,4 col gioco) a x 80, y 10, costante MICROFONO. Il
+      foro segue la capsula. In BASE non c'è: quando si rifà BASE il foro va a
+      x 75, y 10.
+  Nella scheda «Scocca» c'è il promemoria dei cavi: rimanda al livello.
+
+  CAVI (versione 15, solo PROT). Casella «Cavi» accanto a «Guscio», o tasto
+  C: disegna i fili dei due moduli coi loro colori e la legenda, i pezzi in
+  trasparenza. Non entrano in STL, Carta 1:1, lista pezzi e urti, e non si
+  salvano nel progetto: si trovano dal nome dei pezzi, quindi valgono anche
+  nei PROT salvati prima. Quelli senza il loro pezzo sono elencati a parte.
+    - clic su un cavo: da dove a dove, lunghezza a scatola chiusa e aperta,
+      quanto tagliare. Clic su un pezzo: i suoi cavi. Clic su un fascio (modulo
+      tasti): si apre. Spostando un pezzo i suoi cavi lo seguono.
+    - «Lista cavi»: tutto in CSV.
+    - Dati: tabelle «cavi» (chi va dove) e «capi» (dove sta ogni piedino sul
+      pezzo). Se cambia un collegamento si cambia nella guida o nella scheda
+      pannello E lì.
+    - Stime: percorso dei fili, posto dei piedini dei pezzi non misurati,
+      coperchio girato di 90° sul retro (APERTURA), 20 mm in più (TAGLIO_CAVI).
+    - Cavo dell'hub: ci passa con mezzo millimetro per lato e pieghe strette.
 
   Modulo tasti PROT (versione 14): 160 x 160, alto 32 come BASE. I tasti
   seguono i fori della millefori (TASTI_PROT): passo 17,78, fori tondi Ø 13,1.
@@ -313,6 +333,9 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     progetto salvato cambia solo la libreria, e «Aggiungi a PROT i pezzi che
     mancano» non mette i pezzi nuovi dove ci sono già quelli di prima: per i
     pulsanti nuovi «Nuovo» → MAIOLICA PROT. Foto in viste_v14.
+  - versione 15 (29/12/2026): microfono interno e livello «Cavi», SOLO PROT.
+    In un PROT salvato i cavi ci sono subito; il microfono lo mette «Aggiungi
+    a PROT i pezzi che mancano». Foto in viste_v15.
   - versione 11 (26/12/2026): scritte sul guscio, SOLO DISEGNO (niente in STL,
     Carta 1:1, CSV, lista pezzi, urti). Sul coperchio i nomi dei comandi e, in
     color cotto, gli shortcut (sotto Shift e Aux) e le incisioni della

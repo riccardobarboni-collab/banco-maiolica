@@ -64,6 +64,96 @@ window.DATI_MAIOLICA = (function () {
     { nome: 'Encoder 3', sigla: 'ENC_PAGINA', foro: 'Encoder 3', pin: 'GP21 A, GP22 B, GP16 clic', fa: 'girato: pagina della cella aperta; clic: quello che fa oggi il clic dell\'encoder dell\'Organelle' },
     ...[1, 2, 3, 4].map(n => ({ nome: 'Pot ' + n, sigla: 'KNOB' + n, foro: 'Manopola ' + n, pin: '74HC4051 canale ' + (n - 1), fa: 'parametro ' + n + ' della pagina su OLED 2' })),
   ];
+
+  // ---------- CAVI (versione 15, 29/12/2026): livello «Cavi», solo PROT ----------
+  // ATTENZIONE: se cambia un collegamento si cambia in documenti/GUIDA_prototipo.md (o in documenti/disegni/maiolica_scheda_pannello.py) E qui.
+  // Non si salvano nel progetto: un cavo si disegna se nel modulo ci sono i due pezzi con quell'etichetta, se no finisce nell'elenco «mancano».
+  // Ogni cavo: da e a = { pezzo, capo } (il capo è un nome capito da «capi»; modulo = il pezzo sta nell'altro modulo; moncone = finisce nel vuoto dopo tanti mm),
+  // rete, tipo (il colore), nota, fascio (si disegnano insieme finché non si apre il fascio), via (punti di passaggio, mm della scocca), d (diametro).
+  const COLORI_CAVI = { massa: ['massa', '#1b1b1b'], v3: ['3,3 V', '#f28c1a'], v5: ['5 V', '#d32020'], segnale: ['segnali', '#1f5fd0'], audio: ['audio', '#8a35b8'], usb: ['USB', '#8b9096'] };
+  const tipoRete = r => r === 'massa' ? 'massa' : r === '3,3 V' ? 'v3' : r === '5 V' ? 'v5' : 'segnale';
+  const capo = (pezzo, c, extra) => Object.assign({ pezzo, capo: String(c) }, extra || {});
+  const cavo = (da, a, rete, nota, extra) => Object.assign({ da, a, rete, tipo: tipoRete(rete), nota: nota || '' }, extra || {});
+  const SCAMBIO = 'I fori di 3,3 V (Q26-Q30) e di massa (O26-O32) sono uguali tra loro: si possono scambiare.';
+  const aScheda = (pezzo, elenco, nota) => elenco.map(([c, foro, rete, n]) => cavo(capo(pezzo, c), capo('Scheda pannello', foro), rete, [n || nota, /^[OQ]/.test(foro) ? SCAMBIO : ''].filter(Boolean).join(' ')));
+  const catena = (nomi, c, rete, nota) => nomi.slice(1).map((n, i) => cavo(capo(nomi[i], c), capo(n, c), rete, nota));
+  const ORDINE_OLED = 'L\'ordine vero dei piedini si guarda sullo schermo.', C_ENC = 'Il secondo piedino del clic va unito a C.';
+  const ROSSO = 'Il filo rosso si allunga con un cavetto: coi suoi 12 cm il coperchio non si aprirebbe.', NERI = 'I sei fili neri sono uniti in catena, un cavetto solo va ad A14.';
+  const MIC_OUT = 'Condensatore in serie da 2,2-10 µF (il + verso il microfono), solo se J4 non ha già i suoi: prima si misura. Un cavetto solo dal microfono, diviso sui due piedini. Da provare che J4 1 e 6 arrivino al secondo ingresso.';
+  const NANO_HIFI = [[1, '3,3 V'], [2, '5 V'], [3, 'GPIO2, SDA'], [5, 'GPIO3, SCL'], [6, 'massa'], [12, 'GPIO18, clock dei bit'], [35, 'GPIO19, clock dei canali'], [38, 'GPIO20, dati dall\'ingresso'], [39, 'massa'], [40, 'GPIO21, dati verso l\'uscita']];
+  const USB = { tipo: 'usb', d: 4 }; // Ø del cavo: stima
+  const POT = ['Pot Volume', 'Pot 4', 'Pot 3', 'Pot 2', 'Pot 1'];
+  // modulo tasti: colonna del piedino dietro a sinistra e righe dei fori verdi (GUIDA_prototipo.md); il Pico ha GP0-GP22 per le note 60-82 e GP26 per la 83
+  const TASTI_COLONNE = { 'Do': 6, 'Do#': 11, 'Re': 13, 'Re#': 18, 'Mi': 20, 'Fa': 27, 'Fa#': 32, 'Sol': 34, 'Sol#': 39, 'La': 41, 'La#': 46, 'Si': 48 };
+  const TASTI_RIGHE = { 'Diesis dietro': 3, 'Naturali dietro': 15, 'Diesis davanti': 19, 'Naturali davanti': 31 };
+  const PIEDINO_GP = [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29];
+  const cavi = {
+    comandi_prot: [
+      ...aScheda('OLED 1', [['Vin', 'Q26', '3,3 V'], ['Gnd', 'O26', 'massa'], ['Data', 'A6', 'GP4'], ['Clk', 'A7', 'GP5']], ORDINE_OLED),
+      ...aScheda('OLED 2', [['Vin', 'Q27', '3,3 V'], ['Gnd', 'O27', 'massa'], ['Data', 'S25', 'GP2'], ['Clk', 'S26', 'GP3']], ORDINE_OLED),
+      ...aScheda('Encoder 1', [['A', 'A9', 'GP6'], ['B', 'A10', 'GP7'], ['clic', 'A11', 'GP8'], ['C', 'A8', 'massa', C_ENC]]),
+      ...aScheda('Encoder 2', [['A', 'A19', 'GP14'], ['B', 'A20', 'GP15'], ['clic', 'S31', 'GP17'], ['C', 'A18', 'massa', C_ENC]]),
+      ...aScheda('Encoder 3', [['A', 'S28', 'GP21'], ['B', 'S29', 'GP22'], ['clic', 'S30', 'GP16'], ['C', 'O28', 'massa', C_ENC]]),
+      ...['M26', 'M27', 'M28', 'M29'].flatMap((f, i) => aScheda('Pot ' + (i + 1), [['centro', f, 'Y' + i]], 'Canale ' + i + ' del 74HC4051.')),
+      ...aScheda('Pot Volume', [['centro', 'M32', 'Y6', 'Canale 6 del 74HC4051.'], ['destro', 'Q28', '3,3 V', 'Da qui la catena dei 3,3 V agli altri potenziometri.'], ['sinistro', 'O29', 'massa', 'Da qui la catena di massa agli altri potenziometri.']]),
+      ...catena(POT, 'destro', '3,3 V', 'Catena dei 3,3 V, da potenziometro a potenziometro.'),
+      ...catena(POT, 'sinistro', 'massa', 'Catena di massa, da potenziometro a potenziometro.'),
+      ...[['Shift', 'A15', 'GP27'], ['Aux', 'A12', 'GP9'], ['Link 1', 'A16', 'GP18'], ['Link 2', 'A17', 'GP19'], ['Link 3', 'A5', 'GP28'], ['Link 4', 'S27', 'GP20']].flatMap(([p, f, r]) => aScheda(p, [['rosso', f, r]], ROSSO)),
+      ...aScheda('Link 3', [['nero', 'A14', 'massa']], NERI + ' Parte da Link 3, il più vicino.'),
+      ...catena(['Shift', 'Link 1', 'Link 2', 'Link 3', 'Link 4', 'Aux'], 'nero', 'massa', NERI),
+      ...aScheda('Minijack MIDI in', [['punta', 'S23', 'IN_T'], ['anello', 'S24', 'IN_R']], 'Il manicotto resta libero.'),
+      ...aScheda('Minijack MIDI out', [['punta', 'S32', 'OUT_T'], ['anello', 'S33', 'OUT_R'], ['manicotto', 'O30', 'massa']]),
+      ...NANO_HIFI.map(([n, r]) => cavo(capo('Nano', n), capo('HiFiBerry', n), r, 'Stesso numero sui due pettini da 40. Femmina sui dentini della HiFiBerry, altro capo saldato sulla Nano.')),
+      ...[['punta', 'P5-6', 'uscita L'], ['anello', 'P5-2', 'uscita R'], ['manicotto', 'P5-4', 'massa']].map(([c, p, r]) => cavo(capo('Jack Out', c), capo('HiFiBerry', p), r, 'I piedini 1 e 5 di P5 sono +5 V: non vanno mai collegati.', r === 'massa' ? {} : { tipo: 'audio' })),
+      ...[['punta', 'J4-5', 'ingresso L+'], ['anello', 'J4-2', 'ingresso R+'], ['manicotto', 'J4-3', 'massa']].map(([c, p, r]) => cavo(capo('Jack In', c), capo('HiFiBerry', p), r, 'In è sbilanciato: J4 6 e 1 non vanno più a massa, sono del microfono.', r === 'massa' ? {} : { tipo: 'audio' })),
+      cavo(capo('Microfono', 'uscita'), capo('HiFiBerry', 'J4-6'), 'microfono, L-', MIC_OUT, { tipo: 'audio' }),
+      cavo(capo('Microfono', 'uscita'), capo('HiFiBerry', 'J4-1'), 'microfono, R-', MIC_OUT, { tipo: 'audio' }),
+      cavo(capo('Microfono', 'massa'), capo('HiFiBerry', 'J4-4'), 'massa', 'Cavetto schermato: lo schermo è la massa.'),
+      cavo(capo('Microfono', '3,3 V'), capo('Nano', 17), '3,3 V', '100 Ω in serie e 100 µF verso massa accanto al microfono. Dalla Nano e non dalla scheda pannello: così ha la stessa massa della HiFiBerry.'),
+      cavo(capo('Accensione', 'X'), capo('Nano', 11), 'GPIO17'),
+      cavo(capo('Accensione', 'X'), capo('Nano', 5), 'GPIO3', 'Attraverso il diodo BAT85, fascia verso X.'),
+      cavo(capo('Accensione', 'massa'), capo('Nano', 9), 'massa'),
+      // il cavo dell'hub: dalla spina torna indietro sopra la pila, accanto ad Aux, scende dietro la Nano ed esce dalla tacca. È un pezzo solo: si taglia in due solo qui
+      cavo(capo('Spina hub', 'cavo'), capo('Hub USB', 'ingresso'), 'cavo dell\'hub', 'Passa sopra la pila, tra Aux e la parete, e scende dietro la Nano in 5 mm fino alla tacca: un cavo da 4 ci sta con mezzo millimetro per lato, ma deve piegarsi molto stretto (raggio 7 davanti alla spina, 4 alla tacca). Da provare col cavo vero.',
+        { ...USB, esce: 3, via: [[147.2, 100, 25.4], [148.2, 105.4, 27.4], [150.6, 107.6, 32.2], [153, 105.4, 37], [154, 100, 39], [154, 88, 39], [154, 60, 37.5], [154, 34, 36.5], [153, 19, 36], [147.5, 9.5, 34.5], [142, 5, 29], [140, 4.5, 22], [140, 4.5, 12], [140, 3.6, 6.8], [140, 0, 4], [140, -8, 3.5]] }),
+      cavo(capo('Hub USB', 'uscita 1'), capo('Pico pannello', 'USB'), 'hub → Pico pannello', 'Micro-USB, dal foro sul retro.', USB),
+      cavo(capo('Hub USB', 'uscita 4'), capo('Pico tasti', 'USB', { modulo: 'tasti_prot' }), 'hub → Pico tasti', 'Micro-USB, dal foro sul retro del modulo tasti.', USB),
+      cavo(capo('Nano', 'USB-C'), { moncone: 45 }, 'alimentatore', 'USB-C dell\'alimentatore, dal foro sul retro.', USB),
+    ],
+    tasti_prot: [
+      ...[4, 5].flatMap(ott => Object.keys(TASTI_COLONNE).map((n, i) => {
+        const fila = (n.endsWith('#') ? 'Diesis ' : 'Naturali ') + (ott === 4 ? 'davanti' : 'dietro'), nota = (ott - 4) * 12 + i, gp = nota === 23 ? 26 : nota;
+        return cavo(capo('Basetta tasti', `${TASTI_COLONNE[n]}.${TASTI_RIGHE[fila]}`), capo('Pico tasti', nota === 23 ? 31 : PIEDINO_GP[nota]), 'GP' + gp, `${n}${ott}, nota ${60 + nota}.`, { fascio: fila });
+      })),
+      cavo(capo('Basetta tasti', '56.26'), capo('Pico tasti', 38), 'massa', 'La massa di tutti i tasti.'),
+    ],
+  };
+
+  // Dove esce il filo da ogni pezzo: punto (coordinate delle «forme» della libreria), direzione d'uscita, e se il pezzo si muove col guscio o resta sul fondo.
+  // TUTTI STIMA finché i pezzi non sono misurati. pn = piedino n di un connettore a due file: colonna e fila
+  const colN = n => 2.54 * Math.floor((n - 1) / 2), pari = n => n % 2 === 0, tra = (m, k) => m[k] ? [...m[k]] : null;
+  const capi = {
+    mf_pannello: { su: 'fondo', dir: [0, 0, 1], dire: c => 'foro ' + c, punto: c => { const m = /^([A-Z])(\d+)$/.exec(c); return m && [1.27 + (m[1].charCodeAt(0) - 65) * 2.54, 3 + (m[2] - 1) * 2.54, 18.1]; } }, // z = cima della femmina infilata
+    oled: { su: 'guscio', dir: [0, 0, -1], punto: c => { const i = ['Vin', 'Gnd', 'Data', 'Clk'].indexOf(c); return i < 0 ? null : [17.5 + (i - 1.5) * 2.54, 33, 0]; } },
+    encoder: { su: 'guscio', dir: [0, 0, -1], punto: c => tra({ A: [9, 13, 0], C: [6.5, 13, 0], B: [4, 13, 0], clic: [4, 0, 0] }, c) },
+    pot: { su: 'guscio', dir: [0, 1, 0], punto: c => tra({ sinistro: [3, 15, -1], centro: [8, 15, -1], destro: [13, 15, -1] }, c) },
+    pulsante7: { su: 'guscio', dir: [0, 0, -1], dire: c => 'filo ' + c, punto: c => tra({ rosso: [6, 5, 0], nero: [4, 5, 0] }, c) },
+    minijack: { su: 'guscio', dir: [0, 1, 0], punto: c => tra({ punta: [2, 14, 5], anello: [4, 14, 5], manicotto: [6, 14, 5] }, c) },
+    jack635: { su: 'guscio', dir: [0, 1, 0], punto: c => tra({ punta: [3, 28, 4], anello: [7, 28, 4], manicotto: [11, 28, 4] }, c) },
+    mic: { su: 'guscio', dir: [0, 0, -1], punto: c => tra({ 'uscita': [1.5, 4.46, 0], 'massa': [1.5, 7, 0], '3,3 V': [1.5, 9.54, 0] }, c) },
+    accensione: { su: 'guscio', dir: [0, 1, 0], dire: c => 'contatto ' + c, punto: c => tra({ X: [5, 14, 8.8], massa: [12.6, 14, 8.8] }, c) },
+    nano: { su: 'fondo', dir: c => c === 'USB-C' ? [-1, 0, 0] : [0, 0, 1], dire: c => c === 'USB-C' ? c : 'piedino ' + c, punto: c => c === 'USB-C' ? [0, 31.4, 3.2] : +c >= 1 && +c <= 40 ? [3.37 + colN(+c), pari(+c) ? 18.7 : 21.4, 10.1] : null },
+    hifi_rca: { su: 'fondo', dir: [0, 0, 1], dire: c => /^\d/.test(c) ? 'piedino ' + c : c.replace('-', ' piedino '), punto: c => {
+      const m = /^(J4|P5)-([1-6])$/.exec(c);
+      if (m) return [(m[1] === 'J4' ? 9 : 55) + 1.7 + (pari(+m[2]) ? 2.54 : 0), 34 + colN(+m[2]), 26.1];
+      return +c >= 1 && +c <= 40 ? [8.37 + colN(+c), pari(+c) ? 2.2 : 4.8, 26.1] : null; } },
+    mf_tasti: { su: 'fondo', dir: [0, 0, -1], dire: c => { const [k, r] = c.split('.'); return `colonna ${k} riga ${r}`; }, punto: c => { const [k, r] = c.split('.').map(Number); return k && r ? [MFT.bx + (k - 1) * 2.54, MFT.by + (r - 1) * 2.54, 0] : null; } },
+    pico_p: { su: 'fondo', dir: [-1, 0, 0], dire: () => 'micro-USB', punto: c => c === 'USB' ? [0, 10.5, 11] : null },
+    spina_hub: { su: 'fondo', dir: [0, 1, 0], punto: c => c === 'cavo' ? [8, 30, 4] : null },
+    hub: { su: 'fuori', dir: c => c === 'ingresso' ? [0, 1, 0] : c === 'uscita 4' ? [1, 0, 0] : [-1, 0, 0], punto: c => tra({ 'ingresso': [28, 45, 5], 'uscita 1': [0, 38, 7.5], 'uscita 4': [45, 10, 7.5] }, c) },
+    pico_t: { su: 'fondo', dir: c => c === 'USB' ? [-1, 0, 0] : [0, 0, 1], dire: c => c === 'USB' ? 'micro-USB' : 'piedino ' + c, punto: c => c === 'USB' ? [0, 10.5, 2] : +c >= 1 && +c <= 40 ? [1.37 + 2.54 * (+c <= 20 ? +c - 1 : 40 - c), +c <= 20 ? 19.4 : 1.6, 1] : null },
+  };
+
   // Righe e colonne del coperchio, in BASE (per PROT vedi DX, DY, DX_AUX): in alto Shift, 2 schermi e Aux; poi i 4 pulsanti Link; poi 3 encoder
   // e il volume; poi le 4 manopole. Le ultime tre righe hanno le stesse 4 colonne, Shift e Aux stanno più in fuori.
   const COL = [24, 58, 92, 126], X_SHIFT = 15, X_AUX = 135, Y_SCHERMI = 30, Y_LINK = 66, Y_ENCODER = 97, Y_MANOPOLE = 127, X_OLED = [56, 94];
@@ -418,6 +508,14 @@ window.DATI_MAIOLICA = (function () {
       note: 'pettine alto circa 8,5 + 2 per i fili della HiFiBerry', forme: [box(5.1, 51, 10.5)] },
     { id: 'distanziale8', nome: 'Distanziale M2,5 nylon da 8', breve: 'Distanziale 8', negozio: 'Melopero', qta: 4, stato: 'ordinato', misure: 'stima', colore: '#f2f2f2', appeso: null,
       note: 'nei 4 fori del CM4 (la Nano non ne ha); altezza vera da scegliere col dissipatore montato', forme: [cil(5, 8, '+z', 2.5, 2.5, 0)] });
+  // ---------- Microfono interno (versione 15, 29/12/2026): solo PROT ----------
+  // Foro sull'asse della scocca, tra il bordo del retro e i due schermi, come la videocamera di un portatile. x dal bordo sinistro, y dal retro, d senza il gioco. Il foro
+  // segue la capsula (il ruolo «albero»), non il centro del modulino. Quando si rifà BASE il foro va a x 75, y 10
+  const MICROFONO = { x: 80, y: 10, d: 2 };
+  libreria.push(
+    { id: 'mic', nome: 'Microfono GY-MAX4466 (capsula + amplificatore)', breve: 'Microfono', negozio: 'Amazon', link: 'https://www.amazon.it/dp/B0F4MHKDTF', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#6a4fa3', appeso: 'sotto',
+      note: 'solo per PROT, 1 usato (quanti ne arrivano: da segnare). Microfono interno, foro sul coperchio. Va dal foro verso sinistra, lontano da CM4 e Nano; si fissa con la gomma biadesiva da 1, ad anello, tra capsula e coperchio. I fili si saldano, niente pettine. Tutte le misure sono stime: se è più largo di 14 si gira o si sposta il foro, sempre sull\'asse. Collegamenti: livello «Cavi» e PEZZI_maiolica.md',
+      forme: [box(21, 14, 3, 0, 0, 0, 'corpo', 'componenti e saldature'), box(21, 14, 1.6, 0, 0, 3, 'corpo', 'basetta'), cil(9.7, 6, '+z', 14, 7, 4.6), cil(9.7, 1, '+z', 14, 7, 10.6), cil(2, 1, '+z', 14, 7, 10.6, 'albero')] });
   // 4 viti M2,5 passanti per schermo (interasse 27: stima)
   const vitiOled = X_OLED.map((x, i) => ['OLED ' + (i + 1), x]).flatMap(([n, x]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b], i) =>
     cerchio(`Vite ${n} ${i + 1}`, 'coperchio', 2.5, DX + x + a * 13.5, Y_ALTO + b * 13.5, { provvisorio: true })));
@@ -429,9 +527,7 @@ window.DATI_MAIOLICA = (function () {
     rett('USB-C Nano', 'retro', 14, 9, 1.5, 124.6, 23.8, { provvisorio: true, segue: 'Nano' }),                       // l'alimentatore
     rett('Tacca cavo hub', 'retro', 6, 6, 1, 140, 4, { provvisorio: true }),                                         // aperta verso il fondo
   ];
-  const PROMEMORIA = 'Cavi (solo promemoria): 10 fili dalla Nano alla HiFiBerry (B4: 5V, 3V3, GND x2, GPIO2/3, GPIO18-21), circa 10 cm: ' + (CAVETTI ? 'lato femmina sui dentini della HiFiBerry, altro capo saldato sulla Nano; ' : 'saldati ai due capi; ')
-    + 'cavetti da OLED, encoder, pot, Shift, Aux e Link 1-4 ai pettini della scheda pannello (piedini: scegli il pezzo, riga «Comando»); Shift, Aux e Link 1-4: i sei fili neri uniti in catena vanno su A14 con un cavetto solo, i sei rossi si allungano con un cavetto ciascuno; Out a P5 e In a J4 della HiFiBerry; MIDI alla scheda pannello. '
-    + 'USB: alimentatore → USB-C della Nano (retro); hub (fuori) → il suo cavo entra dalla tacca del retro e va nella USB-A della Nano; hub → Pico pannello (micro-USB, retro), modulo tasti, chiavetta Wi-Fi.';
+  const PROMEMORIA = 'Cavi: accendi «Cavi» (tasto C) e clicca un pezzo o un filo; «Lista cavi» dà quanto tagliare. Pettine della HiFiBerry: ' + (CAVETTI ? 'femmina sui dentini della HiFiBerry, altro capo saldato sulla Nano' : 'fili saldati ai due capi') + '. In è sbilanciato: J4 1 e 6 sono del microfono.';
   const dist = (pezzo, nome, z, punti) => punti.map(([x, y], i) => ({ pezzo, x: +(x - 2.5).toFixed(2), y: +(y - 2.5).toFixed(2), z, nome: `${nome} ${i + 1}` }));
   const angoli = (x, y, l, p, m = 3.5) => [[x + m, y + m], [x + l - m, y + m], [x + m, y + p - m], [x + l - m, y + p - m]];
   const hifiFori = [[HX + 3.5, HY + 3.5], [HX + 61.5, HY + 3.5], [HX + 3.5, HY + 52.5], [HX + 61.5, HY + 52.5]];
@@ -450,6 +546,7 @@ window.DATI_MAIOLICA = (function () {
     ...dist('distanziale8', 'Distanziale CM4', zSu, angoli(NX, NY, 40, 55)),
     ...(TAGLIO ? [] : dist('distanziale', 'Distanziale HiFiBerry', zSu, hifiFori)),
     { pezzo: 'spina_hub', x: NX + 31.2 - 8, y: NY + 55, z: zNano + 0.8, nome: 'Spina hub' },
+    { pezzo: 'mic', sottoForo: 'Mic', nome: 'Microfono' },
     { pezzo: 'hub', x: 112, y: -62, z: 0, fuori: true, nome: 'Hub USB' },
     { pezzo: 'wifi', x: 72, y: -49.5, z: 3.5, rz: -90, fuori: true, nome: 'Chiavetta Wi-Fi' },
   ];
@@ -480,7 +577,7 @@ window.DATI_MAIOLICA = (function () {
     if (base === 'comandi') {
       s.guscio.alt = ALT_PROT;
       for (const f of s.fori) if (f.faccia === 'coperchio') { f.u += f.nome === 'Shift' ? 0 : f.nome === 'Aux' ? DX_AUX : DX; f.v += DY; }
-      s.fori = [...s.fori.filter(f => f.faccia === 'coperchio').map(f => DA_PANNELLO.includes(f.nome) ? cerchio(f.nome, 'coperchio', 7, f.u, f.v) : f), ...vitiOled, ...JSON.parse(JSON.stringify(retroProt))];
+      s.fori = [...s.fori.filter(f => f.faccia === 'coperchio').map(f => DA_PANNELLO.includes(f.nome) ? cerchio(f.nome, 'coperchio', 7, f.u, f.v) : f), cerchio('Mic', 'coperchio', MICROFONO.d, MICROFONO.x, MICROFONO.y), ...vitiOled, ...JSON.parse(JSON.stringify(retroProt))];
       s.promemoria = PROMEMORIA;
     } else {
       const f = s.fori.find(x => x.nome === 'Micro-USB Pico');
@@ -533,7 +630,7 @@ window.DATI_MAIOLICA = (function () {
     { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo (due moduli quadrati 160 x 160): modulo comandi basso (alto ' + ALT_PROT + ') con computer e HiFiBerry affiancati (10 cavetti), prese solo sul retro, niente staffe; basetta tasti millefori intera; hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
   ];
 
-  return { scocche, libreria, disposizione, sostegni, progetti, comandi, libPrima5, libPrima6, libPrima7, libPrima8, libPrima9, libPrima13, libPrima14 };
+  return { scocche, libreria, disposizione, sostegni, progetti, comandi, cavi, capi, COLORI_CAVI, libPrima5, libPrima6, libPrima7, libPrima8, libPrima9, libPrima13, libPrima14 };
 })();
 /* ===================== FINE DEI DATI ===================== */
 </script>
@@ -621,6 +718,8 @@ window.DATI_MAIOLICA = (function () {
   #messaggio:empty { display: none; }
   #aiuto { color: #555; font-size: 11px; background: #ffffffc0; border-radius: 4px; padding: 3px 6px; text-align: right; }
   #quotaInfo { position: absolute; top: 8px; left: 8px; background: #fff; border: 1px solid var(--arancio); border-radius: 4px; padding: 4px 8px; display: none; }
+  #legendaCavi { position: absolute; top: 8px; right: 22px; max-width: 300px; max-height: 60%; overflow: auto; background: #fffffff0; border: 1px solid var(--bordo); border-radius: 4px; padding: 4px 8px; font-size: 12px; display: none; }
+  #legendaCavi .filo { display: inline-block; width: 18px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
   .conflitto { color: var(--rosso); }
   .ok { color: #1d6b2c; }
   .spiega { font-size: 11px; color: #555; background: #f6f4ef; border-radius: 4px; padding: 4px 6px; margin: 4px 0; }
@@ -655,7 +754,7 @@ window.DATI_MAIOLICA = (function () {
     <div class="gruppo"><span class="t">File</span>
       <button id="bSalva" title="Ctrl+S. La prima volta sceglie il file (es. in OneDrive); poi ogni modifica si salva lì">Salva</button><button id="bSalvaCome" title="Salva in un altro file e collega quello">Salva come…</button><button id="bApri" title="Apre un progetto JSON e lo collega">Apri</button><span id="statoFile"></span>
       <button id="bCloud" title="Accesso con Google e progetti salvati nel cloud (Firebase)">☁ Cloud</button><span id="statoCloud"></span>
-      <button id="bCsv">CSV fori</button><button id="bPng">PNG</button><button id="bLista">Lista pezzi</button><button id="bStl">STL</button><button id="bCarta" title="Le facce delle scocche in piano, in JPG A4 a misura vera: da stampare, ritagliare e piegare">Carta 1:1</button>
+      <button id="bCsv">CSV fori</button><button id="bPng">PNG</button><button id="bLista">Lista pezzi</button><button id="bCavi" title="CSV dei cavi del PROT: da, a, colore, lunghezza chiuso e aperto, quanto tagliare. Sono stime finché i pezzi non sono misurati">Lista cavi</button><button id="bStl">STL</button><button id="bCarta" title="Le facce delle scocche in piano, in JPG A4 a misura vera: da stampare, ritagliare e piegare">Carta 1:1</button>
       <button id="bReset" title="Riprendi l'ultimo lavoro, apri un file o il cloud, comincia da MAIOLICA BASE, MAIOLICA PROT o da una scocca vuota">Nuovo</button>
       <input type="file" id="fApri" accept=".json,application/json" hidden>
     </div>
@@ -671,9 +770,10 @@ window.DATI_MAIOLICA = (function () {
     <button id="manSx" class="maniglia" title="Pannello sinistro: largo, stretto, nascosto">‹</button>
     <button id="manDx" class="maniglia" title="Pannello destro: normale, stretto, nascosto">›</button>
     <div id="quotaInfo"></div>
+    <div id="legendaCavi"></div>
     <div id="stato"><div id="messaggio"></div>
       <div id="aiuto">Clic: seleziona · trascina un foro per spostarlo · frecce 0,1 mm (Maiusc: passo griglia) · PagSu/PagGiù: z<br>
-        T sposta / R ruota (Maiusc: rotazione libera) · F pannelli sì/no · P pezzi sì/no · Canc elimina · Ctrl+Z / Ctrl+Y · Esc deseleziona</div>
+        T sposta / R ruota (Maiusc: rotazione libera) · F pannelli sì/no · P pezzi sì/no · C cavi sì/no · Canc elimina · Ctrl+Z / Ctrl+Y · Esc deseleziona</div>
     </div>
   </main>
   <aside id="dx"><div id="selezione"></div></aside>
@@ -806,10 +906,10 @@ function sistemaLib(l) {
   return Object.assign({ id: uid(), nome: 'Pezzo', breve: '', negozio: '', link: '', qta: 1, stato: 'da comprare', misure: 'stima', colore: '#888888', appeso: null, note: '', forme: [] }, l);
 }
 function vistaPredefinita() {
-  return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true, scritte: true };
+  return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true, scritte: true, cavi: false };
 }
 
-const VERSIONE = 14; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+const VERSIONE = 15; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
                     // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
                     // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi);
                     // 6: HiFiBerry coi cavetti infilati sui dentini (20 mm liberi sopra il connettore), comandi PROT alto 43;
@@ -820,7 +920,8 @@ const VERSIONE = 14; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: l
                     // 11: nomi e shortcut scritti sul coperchio e sui tasti, solo disegno (26/12): SCRITTE;
                     // 12: HOLD (Link 1 + 3) e BASE (Link 1 + 4) incisi, «+ shift: LOCK CELLS» disegnato sotto Aux (26/12);
                     // 13: via il jack Pedale, In e Out a 21; ottave staccate; scritte sopra i tasti neri e legenda delle combo, solo disegno (26/12);
-                    // 14: pulsanti veri del prototipo (29/12), solo PROT: da pannello Ø 7 per Shift, Aux e Link, 12 x 12 col cappuccio tondo per i tasti; comandi alto 49
+                    // 14: pulsanti veri del prototipo (29/12), solo PROT: da pannello Ø 7 per Shift, Aux e Link, 12 x 12 col cappuccio tondo per i tasti; comandi alto 49;
+                    // 15: microfono interno, solo PROT (foro Mic e scheda «Microfono»); livello «Cavi»: i dati non stanno nel progetto, solo vista.cavi
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -1793,6 +1894,7 @@ function costruisciScocca(s) {
   disegnaMarcatori(s, v);
   v.gP = new THREE.Group(); v.gr.add(v.gP);
   for (const p of pezziDi(s)) { const o = oggettoPezzo(p); v.gP.add(o); v.oggetti.set(p.id, o); }
+  v.gC = new THREE.Group(); v.gr.add(v.gC); // i cavi: li disegna applicaVista
   return v;
 }
 /* ----- scritte sul guscio (SCRITTE) ----- */
@@ -1975,14 +2077,19 @@ function applicaVista() {
   matSpigoli.opacity = trasp ? Math.min(0.9, vs.opacita + 0.4) : 0.8;
   for (const [id, v] of Object.entries(viste)) {
     v.gr.visible = !(vs.nascoste || []).includes(id);
-    for (const [pid, o] of v.oggetti) { const p = pezzo(pid); if (p) o.visible = pezzoVisibile(p); }
+    const velati = !!vs.cavi && haCavi(); // a cavi accesi i pezzi si vedono in trasparenza; spegnendo tornano pieni
+    for (const [pid, o] of v.oggetti) {
+      const p = pezzo(pid); if (p) o.visible = pezzoVisibile(p);
+      for (const m of o.userData.mats) if (m.transparent !== velati) { m.transparent = velati; m.opacity = velati ? CAVI.pezzi : 1; m.depthWrite = !velati; m.needsUpdate = true; }
+    }
     v.meshGuscio.visible = vs.guscio !== 'nascosto';
     v.meshGuscio.castShadow = !trasp;
     v.spigoliGuscio.visible = vs.guscio !== 'nascosto';
     v.mG.visible = vs.guscio !== 'nascosto';
     v.gG.position.z = vs.esploso;
-    if (scocca(id)) disegnaScritte(scocca(id), v);
+    if (scocca(id)) { disegnaScritte(scocca(id), v); disegnaCavi(scocca(id), v); }
   }
+  disegnaLegendaCavi();
   taglio.length = 0;
   const s = attiva();
   if (vs.sezione === 'x' && s) taglio.push(new THREE.Plane(new V(vs.sezInverti ? 1 : -1, 0, 0), vs.sezInverti ? -(s.ox + vs.sezPos) : s.ox + vs.sezPos));
@@ -2032,7 +2139,7 @@ gizmo.addEventListener('objectChange', () => {
     if (p.appeso) { zAppeso(p); posizionaOggetto(o, p); }
   }
   const s = scocca(p.scocca);
-  normalizza(s); disegnaMarcatori(s, viste[s.id]); geomGuscio(s);
+  normalizza(s); disegnaMarcatori(s, viste[s.id]); geomGuscio(s); disegnaCavi(s, viste[s.id]);
   calcolaConflitti(); coloraPezzi(); aggiornaInfo();
 });
 gizmo.addEventListener('mouseUp', () => {
@@ -2067,6 +2174,178 @@ function riattaccaGizmo() {
   // i supporti stampati girano solo attorno a z (devono restare stampabili)
   gizmo.showX = !(gizmo.mode === 'rotate' && eSupporto(p));
   gizmo.showY = !(gizmo.mode === 'rotate' && eSupporto(p));
+}
+
+/* ======================= CAVI (livello «Cavi») =======================
+   Solo disegno: niente urti, STL, Carta 1:1, CSV dei fori, lista pezzi. I dati sono «cavi», «capi» e «COLORI_CAVI» in cima al file.
+   Nel progetto si salva solo S.vista.cavi. Le coordinate dei capi sono quelle della scocca che tiene il cavo. */
+const CAVI = {
+  d: 1.3,              // Ø disegnato di un cavetto
+  presa: 3.6,          // Ø del tubo invisibile che prende i clic vicini
+  pezzi: 0.4,          // opacità dei pezzi a cavi accesi, se no i cavi restano nascosti sotto schermi e manopole
+  esce: [6, 18, 0.35], // quanto esce dritto: minimo, massimo, quota della distanza tra i capi
+  fascio: 3,           // quanto sta sotto la basetta la costa di un fascio
+  spento: 0.1,         // opacità dei cavi non scelti
+};
+// lunghezze: a scatola aperta il guscio è girato a libro attorno allo spigolo basso di un lato, il fondo resta fermo.
+// Calcolato, da provare: coi cavetti da 200 si apre bene solo sul retro e fino a circa 90° (sugli altri lati, o a 180°, qualcuno non arriva)
+const APERTURA = { lato: 'retro', gradi: 90 };
+const TAGLIO_CAVI = { margine: 20, passo: 5, cavetto: 200 }; // quanto si aggiunge alla misura più lunga, arrotondamento, lunghezza dei cavetti comprati
+function apriScatola(P, s, { lato, gradi } = APERTURA) {
+  const a = gradi * DEG, G = s.guscio, asse = lato === 'retro' || lato === 'davanti' ? 'y' : 'x', bordo = lato === 'davanti' ? G.prof : lato === 'destra' ? G.larg : 0, verso = bordo ? -1 : 1;
+  const Q = P.clone(), h = (P[asse] - bordo) * verso;
+  Q[asse] = bordo + verso * (h * Math.cos(a) - P.z * Math.sin(a)); Q.z = h * Math.sin(a) + P.z * Math.cos(a);
+  return Q;
+}
+// { chiuso, aperto (null se i due capi non si allontanano), taglio, basta } in mm; taglio è null per i cavi USB, che si comprano fatti
+function lunghezze(s, x) {
+  const chiuso = x.curva.getLength(), mosso = x.B.p && x.A.su !== x.B.su, su = k => k.su === 'guscio' ? apriScatola(k.P, s) : k.P;
+  const aperto = mosso ? su(x.A).distanceTo(su(x.B)) : null, usb = x.cavo.tipo === 'usb';
+  const taglio = usb ? null : Math.ceil((Math.max(chiuso, aperto || 0) + TAGLIO_CAVI.margine) / TAGLIO_CAVI.passo) * TAGLIO_CAVI.passo;
+  return { chiuso, aperto, taglio, basta: taglio === null ? null : taglio <= TAGLIO_CAVI.cavetto };
+}
+const cavoId = c => [c.da.pezzo, c.da.capo, c.a.pezzo || 'moncone', c.a.capo || ''].join('|');
+const presetDi = s => s.preset || s.id;
+const caviDati = s => (s && window.DATI_MAIOLICA.cavi[presetDi(s)]) || [];
+// un capo: { p, P, dir, su } in coordinate della scocca s, senza esploso; null se il pezzo o il capo non c'è
+function trovaCapo(s, c, memo) {
+  const t = c.modulo && presetDi(s) !== c.modulo ? S.scocche.find(x => presetDi(x) === c.modulo) : s;
+  const p = t && pezziDi(t).find(q => nomePezzo(q) === c.pezzo), K = p && window.DATI_MAIOLICA.capi[p.lib], q = K && K.punto(c.capo);
+  if (!q) return null;
+  if (!memo.has(p.id)) memo.set(p.id, geoPezzo(p));
+  const g = memo.get(p.id), dir = Array.isArray(K.dir) ? K.dir : K.dir(c.capo);
+  const P = new V(...q).sub(g.M.c).applyMatrix3(g.R).add(g.centro); P.x += t.ox - s.ox;
+  return { p, P, dir: new V(...dir).applyMatrix3(g.R).normalize(), su: K.su, scocca: t };
+}
+// la curva di un cavo, in coordinate della scocca: esce dritta dai due capi; con «via» passa da quei punti
+function curvaCavo(c, A, B, es = 0) {
+  const [mn, mx, q] = CAVI.esce, a = A.P.clone(), b = B.P.clone();
+  if (es) { if (A.p && appesoCoperchio(A.p)) a.z += es; if (B.p && appesoCoperchio(B.p)) b.z += es; }
+  const k = Math.min(mx, Math.max(mn, q * a.distanceTo(b)));
+  const a1 = a.clone().addScaledVector(A.dir, k), b1 = b.clone().addScaledVector(B.dir, k);
+  if (c.via) return new THREE.CatmullRomCurve3([a, a.clone().addScaledVector(A.dir, c.esce ?? k), ...c.via.map(v => new V(...v)), b.clone().addScaledVector(B.dir, c.esce ?? k), b], false, 'centripetal');
+  return new THREE.CubicBezierCurve3(a, a1, b1, b);
+}
+// tutti i cavi della scocca: { cavo, id, A, B, curva } e quelli che mancano (pezzo tolto, rinominato o diverso)
+function caviDi(s, es = 0) {
+  const memo = new Map(), ci = [], mancano = [];
+  for (const c of caviDati(s)) {
+    const A = trovaCapo(s, c.da, memo), B = c.a.moncone ? (A && { P: A.P.clone().addScaledVector(A.dir, c.a.moncone), dir: A.dir.clone().negate() }) : trovaCapo(s, c.a, memo);
+    if (A && B) ci.push({ cavo: c, id: cavoId(c), A, B, curva: curvaCavo(c, A, B, es) }); else mancano.push(c);
+  }
+  return { ci, mancano };
+}
+// il cavo scelto sta qui e non in sel: spostamento, Canc, Ctrl + clic e «Copia per Claude» si aspettano solo pezzi e fori. { scocca, id }
+let cavoSel = null;
+const fasciAperti = new Set(); // «scocca|fascio» aperti con un clic: si vedono i fili uno per uno
+const matCavi = new Map();
+function materialeCavo(tipo, stato) { // stato: normale | acceso | spento
+  const k = tipo + '|' + stato;
+  if (!matCavi.has(k)) {
+    const col = window.DATI_MAIOLICA.COLORI_CAVI[tipo][1];
+    matCavi.set(k, new THREE.MeshStandardMaterial({ color: col, roughness: 0.55, metalness: 0, clippingPlanes: taglio, emissive: stato === 'acceso' ? col : 0x000000, emissiveIntensity: 0.45,
+      transparent: true, opacity: stato === 'spento' ? CAVI.spento : 1, depthWrite: stato !== 'spento' }));
+  }
+  return matCavi.get(k);
+}
+const matPresa = new THREE.MeshBasicMaterial({ visible: false });
+const cavoVisibile = x => [x.A, x.B].every(k => !k.p || (pezzoVisibile(k.p) && !nascosta(k.scocca)));
+const haCavi = () => S.scocche.some(s => caviDati(s).length);
+// geometria di un tubo, in coordinate three della scocca
+function tuboCavo(curva, d, passi = 28, lati = 7) {
+  const pts = curva.getPoints(passi).map(P => new V(P.x, -P.y, P.z));
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), passi, d / 2, lati, false);
+}
+function disegnaCavi(s, v) {
+  // si rifanno solo i cavi che si sono mossi: così seguono il pezzo anche mentre lo si trascina
+  const prima = new Map(); for (const m of v.gC.children) { const k = m.userData.chiave; if (!prima.has(k)) prima.set(k, []); prima.get(k).push(m); }
+  const pulisci = () => { for (const l of prima.values()) l.forEach(smonta); };
+  v.cavi = null;
+  if (!S.vista.cavi || !caviDati(s).length) { pulisci(); return; }
+  v.cavi = caviDi(s, S.vista.esploso);
+  const metti = (curva, d, tipo, dati, passi, fascio) => {
+    const chiave = [dati, tipo, d, ...(curva.points || [curva.v0, curva.v1, curva.v2, curva.v3]).filter(Boolean).map(P => [P.x, P.y, P.z].map(n => n.toFixed(2)))].join();
+    if (prima.delete(chiave)) return;
+    const m = new THREE.Mesh(tuboCavo(curva, d, passi), materialeCavo(tipo, 'normale'));
+    m.renderOrder = 5; // dopo guscio e pezzi velati (che non scrivono la profondità): i colori restano pieni
+    Object.assign(m.userData, { matCondiviso: true, cavo: dati, scocca: s.id, tipo, chiave, fascio });
+    const presa = new THREE.Mesh(tuboCavo(curva, Math.max(CAVI.presa, d + 1), 14, 5), matPresa);
+    Object.assign(presa.userData, { matCondiviso: true, cavo: dati, scocca: s.id, presa: true, chiave, fascio });
+    v.gC.add(m, presa);
+  };
+  const fasci = new Map();
+  for (const x of v.cavi.ci) if (cavoVisibile(x)) {
+    const f = x.cavo.fascio;
+    if (f && !fasciAperti.has(s.id + '|' + f)) { if (!fasci.has(f)) fasci.set(f, []); fasci.get(f).push(x); }
+    else metti(x.curva, x.cavo.d || CAVI.d, x.cavo.tipo, x.id, x.cavo.via ? 90 : 28);
+  }
+  // un fascio chiuso è un tubo solo: raccoglie i fili lungo la fila (una costa, poco sotto i fori) e va al centro dei loro piedini
+  for (const [f, xs] of fasci) {
+    const per = [...xs].sort((a, b) => a.A.P.x - b.A.P.x), n = xs.length, media = k => xs.reduce((t, x) => t.add(x[k].P), new V()).multiplyScalar(1 / n);
+    const C = media('B'), dir = xs[0].B.dir, su = CAVI.fascio, [p0, p1] = [per[0].A.P, per[n - 1].A.P].map(P => P.clone().addScaledVector(per[0].A.dir, su)), m = media('A').addScaledVector(per[0].A.dir, su);
+    const d = r3(CAVI.d * Math.sqrt(n) * 1.15), ids = xs.map(x => x.id), tipo = xs[0].cavo.tipo, b1 = C.clone().addScaledVector(dir, 6);
+    metti(new THREE.LineCurve3(p0, p1), d, tipo, ids, 6, f);
+    metti(new THREE.CubicBezierCurve3(m, m.clone().lerp(b1, 0.35).setZ(m.z), b1, C), d, tipo, ids, 28, f);
+    for (const x of per) metti(new THREE.LineCurve3(x.A.P, x.A.P.clone().addScaledVector(x.A.dir, su)), CAVI.d, tipo, ids, 2, f);
+  }
+  pulisci(); coloraCavi();
+}
+// i cavi da accendere: quello scelto, o quelli del pezzo scelto; null = tutti normali
+function cavoAcceso() {
+  if (cavoSel) return (x, s) => s.id === cavoSel.scocca && x.id === cavoSel.id;
+  const p = !multipla() && sel?.tipo === 'pezzo' ? pezzo(sel.id) : null;
+  if (!p || !S.scocche.some(s => viste[s.id]?.cavi?.ci.some(x => x.A.p === p || x.B.p === p))) return null;
+  return x => x.A.p === p || x.B.p === p;
+}
+function coloraCavi() {
+  const acceso = cavoAcceso();
+  for (const s of S.scocche) {
+    const v = viste[s.id]; if (!v?.cavi) continue;
+    const di = new Map(v.cavi.ci.map(x => [x.id, x]));
+    for (const m of v.gC.children) if (!m.userData.presa) {
+      const ids = [].concat(m.userData.cavo), si = acceso && ids.some(id => acceso(di.get(id), s));
+      m.material = materialeCavo(m.userData.tipo, !acceso ? 'normale' : si ? 'acceso' : 'spento');
+      m.renderOrder = si ? 6 : 5;
+    }
+  }
+}
+function scegliCavo(s, id) {
+  selVuota(); S.vista.attiva = s.id;
+  cavoSel = id ? { scocca: s.id, id } : null;
+  if (id) { const c = caviDati(s).find(x => cavoId(x) === id); if (c?.fascio) fasciAperti.add(s.id + '|' + c.fascio); if (!S.vista.cavi) { S.vista.cavi = true; salvaLocale(); } }
+  aggiornaScena(); if (scheda === 'sistemati' || scheda === 'fori') disegnaSx(); else disegnaDx();
+}
+// il cavo sotto il puntatore. Il guscio pieno copre; i pezzi velati no: un cavo colpito in pieno vince, uno vicino vince solo se non c'è un pezzo davanti
+function cavoSotto(e, primo) {
+  if (!S.vista.cavi) return null;
+  const gruppi = Object.values(viste).filter(v => v.gr.visible && v.cavi).map(v => v.gC); if (!gruppi.length) return null;
+  const h = colpisci(e, gruppi), coperto = primo && primo.object.userData.tipo ? primo.distance : Infinity;
+  const pieno = h.find(x => !x.object.userData.presa && x.distance < coperto), vicino = h.find(x => x.distance < Math.min(coperto, primo ? primo.distance : Infinity));
+  return (pieno || vicino)?.object.userData || null;
+}
+/* ----- legenda dei colori e cavi che mancano, sopra la vista ----- */
+const testoCapo = (c, s) => {
+  if (c.moncone) return 'fuori dalla scocca';
+  const t = c.modulo ? S.scocche.find(x => presetDi(x) === c.modulo) : s, p = t && pezziDi(t).find(q => nomePezzo(q) === c.pezzo), K = p && window.DATI_MAIOLICA.capi[p.lib];
+  return K?.dire ? K.dire(c.capo) : c.capo;
+};
+const testoCavo = (c, s) => `${c.da.pezzo}, ${testoCapo(c.da, s)} → ${c.a.pezzo === 'Scheda pannello' ? c.a.capo : c.a.moncone ? testoCapo(c.a, s) : `${c.a.pezzo}, ${testoCapo(c.a, s)}`}` + (c.rete ? ` (${c.rete})` : '');
+function disegnaLegendaCavi() {
+  const d = document.getElementById('legendaCavi'), on = !!S.vista.cavi && haCavi();
+  d.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  const usati = new Set(), mancano = [];
+  for (const s of S.scocche) { const x = viste[s.id]?.cavi; if (!x || nascosta(s)) continue; x.ci.forEach(k => usati.add(k.cavo.tipo)); x.mancano.forEach(c => mancano.push(testoCavo(c, s))); }
+  d.replaceChildren(...Object.entries(window.DATI_MAIOLICA.COLORI_CAVI).filter(([k]) => usati.has(k)).map(([, [n, col]]) => el('div', {}, el('span', { class: 'filo', style: `background:${col}` }), n)),
+    ...(mancano.length ? [el('details', {}, el('summary', { class: 'conflitto' }, mancano.length === 1 ? 'manca 1 cavo' : `mancano ${mancano.length} cavi`), el('div', { class: 'tenue' }, 'Il pezzo non c\'è, ha un altro nome o è di un altro tipo:'), mancano.map(t => el('div', {}, t)))] : []));
+}
+function apriFascio(s, f) { cavoSel = null; fasciAperti.add(s.id + '|' + f); applicaVista(); messaggio(`Fascio «${f}» aperto: un clic su un filo lo sceglie.`); }
+function mostraCavi(si) {
+  S.vista.cavi = si && haCavi();
+  if (!S.vista.cavi) fasciAperti.clear();
+  if (cavoSel && !S.vista.cavi) { cavoSel = null; disegnaDx(); }
+  applicaVista(); disegnaModuli(); salvaLocale();
+  if (si && !haCavi()) messaggio('Nessun modulo aperto ha i cavi: ci sono solo in MAIOLICA PROT.');
 }
 
 /* ======================= CAMERA ======================= */
@@ -2201,6 +2480,12 @@ canvas.addEventListener('pointerup', e => {
   if (quota.attiva) { puntoQuota(e); return; }
   const h = colpisci(e, oggettiPicking({ fori: false }))[0];
   const conTasto = e.shiftKey || e.ctrlKey || e.metaKey;
+  const filo = conTasto ? null : cavoSotto(e, h);
+  if (filo) {
+    const s = scocca(filo.scocca);
+    if (Array.isArray(filo.cavo)) apriFascio(s, filo.fascio); else scegliCavo(s, filo.cavo);
+    return;
+  }
   if (!h) { if (!conTasto) seleziona(null); return; }
   const p = pezzoDaOggetto(h.object);
   if (p) { cliccaSel({ tipo: 'pezzo', id: p.id }, e); return; }
@@ -2370,6 +2655,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'r' || e.key === 'R') { impostaModoGizmo('rotate'); return; }
   if (e.key === 'f' || e.key === 'F') { pannelli.pieno(); return; }
   if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey) { mostraPezzi(S.vista.pezzi === false); return; }
+  if ((e.key === 'c' || e.key === 'C') && !e.ctrlKey && !e.metaKey) { mostraCavi(!S.vista.cavi); return; }
   if (!sel) return;
   const passo = e.shiftKey ? S.vista.passo : 0.1;
   const freccia = { ArrowLeft: [-1, 0, 0], ArrowRight: [1, 0, 0], ArrowUp: [0, -1, 0], ArrowDown: [0, 1, 0], PageUp: [0, 0, 1], PageDown: [0, 0, -1] }[e.key];
@@ -2491,6 +2777,7 @@ function sistemaStato(o) {
   if (o.versione < 12) aggiornaVersione12(o);
   if (o.versione < 13) aggiornaVersione13(o);
   if (o.versione < 14) aggiornaVersione14(o);
+  if (o.versione < 15) aggiornaVersione15(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2636,6 +2923,12 @@ function aggiornaVersione14(o) {
   o.versione = 14;
   if (parti.length) avvisa(`Libreria versione 14 (pulsanti veri del prototipo): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati. Per i pulsanti nuovi: «Nuovo» → MAIOLICA PROT.`);
 }
+// versione 15 (29/12/2026): microfono interno. Una scheda nuova nella libreria; scocche, fori e pezzi restano dove sono (il microfono non si mette da solo).
+function aggiornaVersione15(o) {
+  const { parti } = allineaLibreria(o, {});
+  o.versione = 15;
+  if (parti.length) avvisa(`Libreria versione 15 (microfono interno): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati. Per metterlo in un modulo PROT: «Aggiungi a PROT i pezzi che mancano».`);
+}
 // versione 12 (26/12/2026): HOLD e BASE incisi. Le prende chi ha già le scritte della 10; seguono i fori. Nient'altro cambia.
 function aggiornaVersione12(o) {
   const inc = window.DATI_MAIOLICA.scocche.find(s => s.id === 'comandi').incisioni.filter(i => i.arco);
@@ -2683,6 +2976,19 @@ function esportaLista() {
     }
   }
   scarica(`pezzi_maiolica_${oggi()}.csv`, '﻿' + righe.join('\r\n'), 'text/csv');
+}
+// tutti i cavi dei moduli aperti, uno per riga, anche quelli in un fascio e a livello spento
+function esportaCavi() {
+  if (!haCavi()) { messaggio('Nessun modulo aperto ha i cavi: ci sono solo in MAIOLICA PROT.'); return; }
+  const righe = [['modulo', 'cavo', 'da', 'a', 'colore', 'chiuso', 'aperto', 'da tagliare', `cavetto da ${TAGLIO_CAVI.cavetto}`, 'nota'].map(csvTxt).join(';')], mm = v => v === null ? '' : csvNum(Math.round(v));
+  for (const s of S.scocche) {
+    const { ci, mancano } = caviDi(s), colore = c => window.DATI_MAIOLICA.COLORI_CAVI[c.tipo][0], di = c => c.a.moncone ? testoCapo(c.a, s) : `${c.a.pezzo}, ${testoCapo(c.a, s)}`;
+    const riga = (c, l) => [csvTxt(s.nome), csvTxt(c.rete), csvTxt(`${c.da.pezzo}, ${testoCapo(c.da, s)}`), csvTxt(di(c)), csvTxt(colore(c)), ...(l ? [mm(l.chiuso), mm(l.aperto), mm(l.taglio), csvTxt(l.basta === null ? '' : l.basta ? 'basta' : 'non basta')] : ['', '', '', csvTxt('manca un pezzo')]), csvTxt(c.nota)].join(';');
+    for (const x of ci) righe.push(riga(x.cavo, lunghezze(s, x)));
+    for (const c of mancano) righe.push(riga(c, null));
+  }
+  righe.push('', csvTxt(`Misure in mm: stime finché i pezzi non sono misurati. Aperto = guscio girato di ${APERTURA.gradi}° sul ${APERTURA.lato}. Da tagliare = la più lunga delle due + ${TAGLIO_CAVI.margine}, ai ${TAGLIO_CAVI.passo}.`));
+  scarica(`cavi_maiolica_${oggi()}.csv`, '\ufeff' + righe.join('\r\n'), 'text/csv');
 }
 function esportaPng() {
   renderer.render(scene, camera);
@@ -3392,12 +3698,42 @@ function disegnaDx(rifaiSx = true) {
   const prima = rinfreschi.length;
   const c = document.getElementById('selezione');
   let contenuto;
-  if (multipla()) contenuto = pannelloMulti();
+  if (cavoSel) contenuto = pannelloCavo(scocca(cavoSel.scocca), cavoSel.id);
+  else if (multipla()) contenuto = pannelloMulti();
   else if (sel?.tipo === 'pezzo' && pezzo(sel.id)) contenuto = pannelloPezzo(pezzo(sel.id));
   else if (sel?.tipo === 'foro' && scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id)) contenuto = pannelloForo(scocca(sel.scocca), foro(scocca(sel.scocca), sel.id));
   else contenuto = pannelloRiepilogo();
   c.replaceChildren(contenuto);
   rinfreschiDx = rinfreschi.slice(prima);
+}
+// lunghezza di un cavo a scatola chiusa (la curva)
+const mmCavo = v => fmt(Math.round(v), 0) + ' mm';
+function pannelloCavo(s, id) {
+  const { ci, mancano } = caviDi(s), x = ci.find(k => k.id === id), c = x?.cavo || mancano.find(k => cavoId(k) === id);
+  const [nome, col] = window.DATI_MAIOLICA.COLORI_CAVI[c.tipo];
+  const capo = (t, k) => k?.p ? el('div', { class: 'lista-el', title: 'Clic: sceglie questo pezzo', onclick: () => seleziona({ tipo: 'pezzo', id: k.p.id }) }, el('span', { class: 'tenue' }, t), nomePezzo(k.p)) : null;
+  return el('div', {},
+    el('h3', {}, 'Cavo'),
+    el('div', { class: 'info' }, el('b', {}, testoCavo(c, s))),
+    el('div', {}, el('span', { class: 'camp', style: `display:inline-block;vertical-align:middle;margin-right:6px;background:${col}` }), nome),
+    x ? righeLunghezza(s, x) : el('div', { class: 'conflitto' }, 'Manca un pezzo: il cavo non si disegna.'),
+    c.nota ? el('div', { class: 'spiega' }, c.nota) : null,
+    capo('da', x?.A), capo('a', x?.B),
+    c.fascio ? bottoni(btn('Chiudi il fascio', () => { fasciAperti.delete(s.id + '|' + c.fascio); scegliCavo(s, null); }, { class: 'piccolo' })) : null,
+    el('div', { class: 'tenue' }, 'Esc o un clic altrove lo lascia. Il punto d\'uscita dei fili è una stima finché i pezzi non sono misurati.'));
+}
+const righeLunghezza = (s, x) => {
+  const l = lunghezze(s, x);
+  return el('div', { class: 'info' }, el('div', {}, 'A scatola chiusa: ', el('b', {}, mmCavo(l.chiuso))),
+    l.aperto === null ? null : el('div', {}, `A scatola aperta (${APERTURA.gradi}° sul ${APERTURA.lato}): `, el('b', {}, mmCavo(l.aperto))),
+    l.taglio === null ? null : el('div', {}, 'Da tagliare: ', el('b', {}, mmCavo(l.taglio)), l.basta ? el('span', { class: 'ok' }, ` · un cavetto da ${TAGLIO_CAVI.cavetto} basta`) : el('span', { class: 'conflitto' }, ` · un cavetto da ${TAGLIO_CAVI.cavetto} non basta`)));
+};
+// sotto la riga «Comando»: i cavi del pezzo scelto, cliccabili
+function elencoCavi(p) {
+  const righe = S.scocche.filter(s => !nascosta(s)).flatMap(s => caviDi(s).ci.filter(x => x.A.p === p || x.B.p === p).map(x => [s, x]));
+  if (!righe.length) return null;
+  return el('details', { open: righe.length <= 8 }, el('summary', {}, `Cavi: ${righe.length}`),
+    righe.map(([s, x]) => el('div', { class: 'lista-el', onclick: () => scegliCavo(s, x.id) }, el('span', { class: 'camp', style: `background:${window.DATI_MAIOLICA.COLORI_CAVI[x.cavo.tipo][1]}` }), el('span', {}, testoCavo(x.cavo, s)))));
 }
 function pannelloMulti() {
   const tutti = selezionati();
@@ -3475,6 +3811,7 @@ function pannelloPezzo(p) {
     el('h3', {}, 'Pezzo selezionato'),
     campoTesto('Etichetta', () => p.etichetta || '', v => { p.etichetta = v || null; }),
     rigaComando(s, p.etichetta, 'nome'),
+    elencoCavi(p),
     el('div', { class: 'tenue' }, L.nome, ' · ', el('span', { class: 'badge ' + (L.misure === 'stima' ? 'stima' : '') }, MISURE[L.misure]),
       ' ', btn('In libreria', () => { scheda = 'libreria'; disegnaSx(); }, { class: 'piccolo', title: 'Apre la scheda Libreria su questo pezzo' })),
     el('div', { class: 'info' }, vistaLink(L) || el('span', { class: 'tenue' }, L.negozio && L.negozio !== '—' ? `${L.negozio} (link d'acquisto da aggiungere in libreria)` : 'nessun link d\'acquisto')),
@@ -3612,6 +3949,7 @@ function disegnaSxSe(k) { if (scheda === k) disegnaSx(); }
 
 /* ======================= AZIONI ======================= */
 function seleziona(n, altri = []) {
+  cavoSel = null;
   sel = n || null; selAltri = n ? altri.filter(a => !stessaSel(a, n)) : [];
   if (n?.tipo === 'pezzo') { const p = pezzo(n.id); if (p) S.vista.attiva = p.scocca; }
   if (n?.tipo === 'foro') S.vista.attiva = n.scocca;
@@ -3625,6 +3963,7 @@ function valido(n) {
   const s = scocca(n.scocca); return !!s && !!foro(s, n.id) && !nascosta(s);
 }
 function pulisciSel() {
+  if (cavoSel) { const s = scocca(cavoSel.scocca); if (!S.vista.cavi || !s || nascosta(s) || !caviDati(s).some(c => cavoId(c) === cavoSel.id)) cavoSel = null; }
   if (sel && !scocca(sel.scocca || pezzo(sel.id)?.scocca)) sel = null;
   if (sel && sel.tipo === 'pezzo' && !pezzo(sel.id)) sel = null;
   if (sel && sel.tipo === 'foro' && !(scocca(sel.scocca) && foro(scocca(sel.scocca), sel.id))) sel = null;
@@ -3642,6 +3981,7 @@ function attivaSel(n) {
 // clic su un oggetto: con Maiusc / Ctrl / Cmd si aggiunge o si toglie, senza si sceglie solo quello
 function cliccaSel(n, e) {
   if (e && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+    cavoSel = null;
     attivaSel(n);
     if (sel?.tipo === 'pezzo' && pezzo(sel.id)) S.vista.attiva = pezzo(sel.id).scocca;
     aggiornaScena();
@@ -3707,7 +4047,7 @@ function aggiornaVivo() {
   for (const s of scoccheSel()) {
     normalizza(s); const v = viste[s.id]; if (!v) continue;
     for (const p of pezziDi(s)) { const o = v.oggetti.get(p.id); if (o) posizionaOggetto(o, p); }
-    disegnaMarcatori(s, v); geomGuscio(s); geomFondoVivo(s);
+    disegnaMarcatori(s, v); geomGuscio(s); geomFondoVivo(s); disegnaCavi(s, v);
   }
   calcolaConflitti(); coloraPezzi(); aggiornaInfo();
 }
@@ -3821,6 +4161,8 @@ function disegnaModuli() {
       el('input', { type: 'checkbox', checked: !nascosta(s), onchange: e => mostraModulo(s, e.target.checked) }), ' ' + s.nome.replace(/^modulo\s+/i, ''))),
     el('label', { title: 'Mostra o nasconde il livello Sostegni (pezzi stampati a parte)', style: 'margin-left:8px' },
       el('input', { type: 'checkbox', checked: S.vista.sostegni !== false, onchange: e => { S.vista.sostegni = e.target.checked; if (!e.target.checked && sel?.tipo === 'pezzo' && pezzo(sel.id) && inSostegni(pezzo(sel.id))) seleziona(null); applicaVista(); salvaLocale(); } }), ' Sostegni'),
+    el('label', { title: haCavi() ? 'Mostra o nasconde i cavi tra i pezzi, a colori (tasto C). Solo disegno: posizioni e lunghezze sono stime' : 'I cavi ci sono solo nei moduli MAIOLICA PROT', style: 'margin-left:8px' + (haCavi() ? '' : ';opacity:.45') },
+      el('input', { type: 'checkbox', id: 'cCavi', checked: !!S.vista.cavi && haCavi(), disabled: !haCavi(), onchange: e => mostraCavi(e.target.checked) }), ' Cavi'),
     el('label', { title: 'Mostra o nasconde tutti i pezzi: spento restano solo la scocca, i fori e i supporti uniti alla scocca (tasto P)', style: 'margin-left:8px' },
       el('input', { type: 'checkbox', id: 'cPezzi', checked: S.vista.pezzi !== false, onchange: e => mostraPezzi(e.target.checked) }), ' Pezzi'),
     (S.vista.nascoste || []).length || !attiva() ? null : btn('Solo l\'attivo', () => soloModulo(attiva()), { class: 'piccolo', title: 'Nasconde gli altri moduli' }),
@@ -4063,6 +4405,7 @@ function caricaProgetto(o) {
 document.getElementById('bCsv').onclick = esportaCsvFori;
 document.getElementById('bPng').onclick = esportaPng;
 document.getElementById('bLista').onclick = esportaLista;
+document.getElementById('bCavi').onclick = esportaCavi;
 document.getElementById('bStl').onclick = esportaStl;
 document.getElementById('bCarta').onclick = finestraCarta;
 
@@ -4375,7 +4718,7 @@ async function riprendi(testo, meta, daCopia = false) {
     + (copia ? ' Il lavoro di prima non era salvato: una copia resta in «Nuovo».' : ''));
 }
 function dopoCarica() {
-  selVuota(); for (const k of Object.keys(cache)) delete cache[k];
+  selVuota(); cavoSel = null; fasciAperti.clear(); for (const k of Object.keys(cache)) delete cache[k];
   storia.lista = []; storia.i = -1;
   aggiornaScena(); commit(); disegnaSx(); disegnaDx(); aggiornaPassi(); inquadra(DIREZIONI.prospettiva);
   document.getElementById('finInizio')?.remove();
@@ -4691,7 +5034,7 @@ mostraCloud();
 (function anima() { requestAnimationFrame(anima); orbit.update(); renderer.render(scene, camera); })();
 
 // per le prove dalla console
-window.banco = { finestraCarta, facciaPiana, fogliCarta, telaCarta, jpgCarta, paginaStampa, cartaScelta, testoPerClaude, leggiComandi, provaComandi, applicaComandi, finestraIncolla, copiaPerClaude, get storia() { return storia; }, lascia, nuovoDa, riprendi, finestraInizio, salvaLocale, get lavoro() { return lavoro; }, get fileRicordato() { return fileRicordato; }, set fileRicordato(h) { fileRicordato = h; }, riapriFile, apriHandle, cloud, puntoAsse, selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase };
+window.banco = { finestraCarta, facciaPiana, fogliCarta, telaCarta, jpgCarta, paginaStampa, cartaScelta, testoPerClaude, leggiComandi, provaComandi, applicaComandi, finestraIncolla, copiaPerClaude, get storia() { return storia; }, lascia, nuovoDa, riprendi, finestraInizio, salvaLocale, get lavoro() { return lavoro; }, get fileRicordato() { return fileRicordato; }, set fileRicordato(h) { fileRicordato = h; }, riapriFile, apriHandle, cloud, puntoAsse, selezionati, cliccaSel, spostaSelezione, selezionaDaLib, eliminaSelezione, centroSelezione, gizmo, perno, get selAltri() { return selAltri; }, get sel() { return sel; }, fileProg, finestraConflitto, collega, scriviFile, controllaFile, testoProg, aggiungiSupporto, supportiSotto, pannelli, mostraModulo, soloModulo, geomStampa, esportaStl, pezzo, normalizza, get S() { return S; }, geoPezzo, conflitti, aggiornaScena, viste, cache, calcolaGuscio, caricaProgetto, seleziona, commit, annulla, ripeti, pezziDi, scocca, interno, aggiungiPezzo, libDi, tieniDentro, inquadra, DIREZIONI, ricomincia, aggiungiMancanti, mostraPezzi, sostegniBase, mostraCavi, caviDi, lunghezze, apriScatola, esportaCavi, scegliCavo, get cavoSel() { return cavoSel; }, camera, orbit, renderer };
 </script>
 </body>
 </html>
