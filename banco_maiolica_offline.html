@@ -63,6 +63,8 @@ window.DATI_MAIOLICA = (function () {
     { nome: 'Pot Volume', sigla: 'POT_VOLUME', foro: 'Volume', pin: '74HC4051 canale 6', fa: 'solo il volume' },
     { nome: 'Encoder 3', sigla: 'ENC_PAGINA', foro: 'Encoder 3', pin: 'GP21 A, GP22 B, GP16 clic', fa: 'girato: pagina della cella aperta; clic: quello che fa oggi il clic dell\'encoder dell\'Organelle' },
     ...[1, 2, 3, 4].map(n => ({ nome: 'Pot ' + n, sigla: 'KNOB' + n, foro: 'Manopola ' + n, pin: '74HC4051 canale ' + (n - 1), fa: 'parametro ' + n + ' della pagina su OLED 2' })),
+    // modulo tasti: i piedini si scelgono con la matrice (PROMPT_quattro_file_2.md, 3.2)
+    ...[1, 2, 3, 4].map(n => ({ nome: 'Pag ' + n, sigla: 'PAG' + n, foro: 'Pag ' + n, pin: 'Pico tasti, da scegliere', fa: 'pagina ' + n + ' del sequencer, da qualunque schermata' })),
   ];
 
   // ---------- CAVI (versione 15, 29/12/2026): livello «Cavi», solo PROT ----------
@@ -83,10 +85,6 @@ window.DATI_MAIOLICA = (function () {
   const NANO_HIFI = [[1, '3,3 V'], [2, '5 V'], [3, 'GPIO2, SDA'], [5, 'GPIO3, SCL'], [6, 'massa'], [12, 'GPIO18, clock dei bit'], [35, 'GPIO19, clock dei canali'], [38, 'GPIO20, dati dall\'ingresso'], [39, 'massa'], [40, 'GPIO21, dati verso l\'uscita']];
   const USB = { tipo: 'usb', d: 4 }; // Ø del cavo: stima
   const POT = ['Pot Volume', 'Pot 4', 'Pot 3', 'Pot 2', 'Pot 1'];
-  // modulo tasti: colonna del piedino dietro a sinistra e righe dei fori verdi (GUIDA_prototipo.md); il Pico ha GP0-GP22 per le note 60-82 e GP26 per la 83
-  const TASTI_COLONNE = { 'Do': 6, 'Do#': 11, 'Re': 13, 'Re#': 18, 'Mi': 20, 'Fa': 27, 'Fa#': 32, 'Sol': 34, 'Sol#': 39, 'La': 41, 'La#': 46, 'Si': 48 };
-  const TASTI_RIGHE = { 'Diesis dietro': 3, 'Naturali dietro': 15, 'Diesis davanti': 19, 'Naturali davanti': 31 };
-  const PIEDINO_GP = [1, 2, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 19, 20, 21, 22, 24, 25, 26, 27, 29];
   const cavi = {
     comandi_prot: [
       ...aScheda('OLED 1', [['Vin', 'Q26', '3,3 V'], ['Gnd', 'O26', 'massa'], ['Data', 'A6', 'GP4'], ['Clk', 'A7', 'GP5']], ORDINE_OLED),
@@ -120,13 +118,8 @@ window.DATI_MAIOLICA = (function () {
       cavo(capo('Hub USB', 'uscita 4'), capo('Pico tasti', 'USB', { modulo: 'tasti_prot' }), 'hub → Pico tasti', 'Micro-USB, dal foro sul retro del modulo tasti.', USB),
       cavo(capo('Nano', 'USB-C'), { moncone: 45 }, 'alimentatore', 'USB-C dell\'alimentatore, dal foro sul retro.', USB),
     ],
-    tasti_prot: [
-      ...[4, 5].flatMap(ott => Object.keys(TASTI_COLONNE).map((n, i) => {
-        const fila = (n.endsWith('#') ? 'Diesis ' : 'Naturali ') + (ott === 4 ? 'davanti' : 'dietro'), nota = (ott - 4) * 12 + i, gp = nota === 23 ? 26 : nota;
-        return cavo(capo('Basetta tasti', `${TASTI_COLONNE[n]}.${TASTI_RIGHE[fila]}`), capo('Pico tasti', nota === 23 ? 31 : PIEDINO_GP[nota]), 'GP' + gp, `${n}${ott}, nota ${60 + nota}.`, { fascio: fila });
-      })),
-      cavo(capo('Basetta tasti', '56.26'), capo('Pico tasti', 38), 'massa', 'La massa di tutti i tasti.'),
-    ],
+    // modulo tasti: i fili dei 32 tasti e dei 4 pulsanti di pagina arrivano con la matrice (PROMPT_quattro_file_2.md, 3.2). Quelli dei 24 tasti sono nella versione 15
+    tasti_prot: [],
   };
 
   // Dove esce il filo da ogni pezzo: punto (coordinate delle «forme» della libreria), direzione d'uscita, e se il pezzo si muove col guscio o resta sul fondo.
@@ -193,20 +186,16 @@ window.DATI_MAIOLICA = (function () {
     rett('USB 1 / USB 2', 'retro', 13, 15, 1, 131.5, ZRETRO, { provvisorio: true }), // USB-A doppia impilata, da rifare
   ];
 
-  // ---------- Modulo tasti: 24 fori quadrati 15 x 15, passo 17 ----------
-  // i numeri sono l'angolo del quadrato verso retro e sinistra; il centro è + 7,5
-  // STACCO_OTTAVE (26/12/2026, versione 13): quanto si allontana l'ottava davanti da quella dietro, oltre al passo. 7,62 = 3 fori della millefori:
-  // tra i bianchi alti e i neri bassi restano 9,62 liberi per le scritte. Dentro ogni ottava non cambia niente
-  const STACCO_OTTAVE = 7.62;
-  const LATO = 15, PASSO = 17, X0 = 16.5, Y0 = +((150 - 66 - STACCO_OTTAVE) / 2).toFixed(2); // blocco 117 x 73,62 al centro della scocca da 150 x 150
-  const bianchi = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
-  const neri = [[0, 'Do#'], [1, 'Re#'], [3, 'Fa#'], [4, 'Sol#'], [5, 'La#']];
-  const tasto = (nome, xa, ya) => rett(nome, 'coperchio', LATO, LATO, 1.2, xa + LATO / 2, ya + LATO / 2);
+  // ---------- Modulo tasti (versione 16, 30/12/2026): quattro file da otto e quattro pulsanti di pagina ----------
+  // Tasti 1-32 per posizione, dal retro al davanti e da sinistra a destra (COMANDI.md, 1): fila 1 variazioni di Ch, 2 accordi, 3 variazioni di Nt, 4 note.
+  // BASE: fori 15 x 15 a passo 17; tra la fila 2 e la 3 STACCO_FILE in più, per le scritte. Blocco 134 x 74 al centro della scocca. Uguale alla virtuale
+  const STACCO_FILE = 8, LATO = 15, PASSO = 17, X0 = (150 - 7 * PASSO) / 2, Y0 = (150 - 3 * PASSO - STACCO_FILE) / 2; // centro del tasto 1
+  const Y_PAG = 22;                                              // pulsanti di pagina, sulle x dei Link: dietro la fila 1, perché sporgono più dei tasti e davanti la mano ci si appoggia
+  const PAG = COL.map((x, i) => ['Pag ' + (i + 1), x]);
+  const COLORI_FILE = ['#1f4e9a', '#f4f1ea', '#2f8f4e', '#f2c21a']; // blu, bianco, verde, giallo: come nella virtuale. 8 per colore su 10 cappucci
   const foriTasti = [];
-  bianchi.forEach((n, i) => foriTasti.push(tasto(n + '4', X0 + PASSO * i, Y0 + 51 + STACCO_OTTAVE)));
-  neri.forEach(([k, n]) => foriTasti.push(tasto(n + '4', X0 + PASSO * k + 8.5, Y0 + 34 + STACCO_OTTAVE)));
-  bianchi.forEach((n, i) => foriTasti.push(tasto(n + '5', X0 + PASSO * i, Y0 + 17)));
-  neri.forEach(([k, n]) => foriTasti.push(tasto(n + '5', X0 + PASSO * k + 8.5, Y0)));
+  for (let n = 1; n <= 32; n++) { const f = (n - 1) >> 3; foriTasti.push(rett('Tasto ' + n, 'coperchio', LATO, LATO, 1.2, X0 + PASSO * ((n - 1) % 8), Y0 + PASSO * f + (f > 1 ? STACCO_FILE : 0))); }
+  for (const [n, x] of PAG) foriTasti.push(rett(n, 'coperchio', 10, 10, 1.2, x, Y_PAG));
   foriTasti.push(rett('Micro-USB Pico', 'retro', 9, 3.5, 1, 75, ZRETRO, { provvisorio: true }));
 
   const scocche = [
@@ -275,8 +264,8 @@ window.DATI_MAIOLICA = (function () {
     { id: 'pomello_enc', nome: 'Pomello per encoder', breve: 'Pomello encoder', negozio: '—', qta: 3, stato: 'da comprare', misure: 'stima', colore: '#b9c4cf', appeso: 'sopra',
       note: 'uno per encoder, Ø 15 circa. Prima guardare l\'albero degli encoder: zigrinato T18 = come i pomelli Melopero; a D = pomello a D', forme: [cil(15, 15, '+z', 7.5, 7.5, 0)] },
     { id: 'pulsante', nome: 'Pulsante 6 x 6 x 7 THT', breve: 'Pulsante', negozio: 'Futura', qta: 30, stato: 'ordinato', misure: 'venditore', colore: '#333333', appeso: null,
-      note: '24 tasti + Shift + Aux + Link 1-4 di BASE: tutti usati, zero scorta. Nel PROT dal 29/12 non servono', forme: [box(6, 6, 7)] },
-    { id: 'piastrella', nome: 'Piastrella tasto', breve: 'Piastrella', negozio: 'da stampare', qta: 24, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
+      note: 'solo per BASE: 32 tasti, Pag 1-4, Shift, Aux e Link 1-4 = 42. Comprati 30: ne mancano 12. Nel PROT dal 29/12 non servono', forme: [box(6, 6, 7)] },
+    { id: 'piastrella', nome: 'Piastrella tasto', breve: 'Piastrella', negozio: 'da stampare', qta: 32, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
       note: 'perno Ø 4. Nel PROT dal 29/12 non servono', forme: [box(15, 15, 5), cil(4, 3, '-z', 7.5, 7.5, 0, 'albero')] },
     { id: 'millefori', nome: 'Millefori 150 x 90', breve: 'Millefori', negozio: 'Futura', qta: 2, stato: 'ordinato', misure: 'venditore', colore: '#c8a35a', appeso: null,
       note: 'nel primo prototipo si usano intere: una per la scheda pannello, una per la basetta dei tasti', forme: [box(150, 90, 1.6)] },
@@ -284,8 +273,8 @@ window.DATI_MAIOLICA = (function () {
       note: 'scheda pannello del prototipo, millefori intera (righe A verso il retro). I pezzi nell\'angolo in alto a sinistra, su 40 colonne x 26 righe (circa 102 x 66, la zona chiara): Pico 2 pannello colonne 3-22 righe D-K, 74HC4051 colonne 27-31 righe B-L, 6N138 colonne 28-31 righe Q-T. Sui pettini (righe B, M, O, Q e colonne 18, 34, 37) si infilano i cavetti: i blocchi «cavetti» tengono 20 mm liberi sopra la scheda. Primo foro a circa 3 mm dai bordi (stima)',
       forme: [box(150, 90, 1.6), zonaMF(1, 40, 'A', 'Z', 0.4, 1.6, 'albero', 'zona dei pezzi 40 x 26 fori'), ...cavetti] },
     { id: 'mf_tasti', nome: 'Basetta tasti, millefori intera 150 × 90', breve: 'Basetta tasti', negozio: 'Futura', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#c8a35a', appeso: null,
-      note: 'millefori intera sotto il coperchio dei tasti, 58 x 34 fori (stima: da contare). I piedini dei 24 pulsanti stanno nelle colonne 6-53 e nelle righe 4-30 (la zona chiara). Schema foro per foro: GUIDA_prototipo.md',
-      forme: [box(150, 90, 1.6), box(+(48 * MF.passo).toFixed(2), +(27 * MF.passo).toFixed(2), 0.4, +(MFT.bx + 4.5 * MF.passo).toFixed(2), +(MFT.by + 2.5 * MF.passo).toFixed(2), 1.6, 'albero', 'zona dei pulsanti 48 x 27 fori')] },
+      note: 'millefori intera sotto il coperchio dei tasti, 58 x 34 fori (stima: da contare). I piedini dei 32 pulsanti stanno nelle colonne 3-57 e nelle righe 5-30 (la zona chiara). Schema foro per foro: GUIDA_prototipo.md',
+      forme: [box(150, 90, 1.6), box(+(55 * MF.passo).toFixed(2), +(26 * MF.passo).toFixed(2), 0.4, +(MFT.bx + 1.5 * MF.passo).toFixed(2), +(MFT.by + 3.5 * MF.passo).toFixed(2), 1.6, 'albero', 'zona dei pulsanti 55 x 26 fori')] },
     { id: 'jack635', nome: 'Jack 6,35 stereo Neutrik NR-J6HF', breve: 'Jack', negozio: 'reichelt', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#3a3a3a', appeso: null,
       note: 'In, Out + 1 di scorta (il jack del pedale è tolto dal 26/12)', forme: [box(14, 28, 15), cil(9.5, 10, '-y', 7, 0, 7.5, 'boccola')] },
     { id: 'minijack', nome: 'Minijack 3,5 da pannello', breve: 'Minijack', negozio: 'Futura', qta: 3, stato: 'ordinato', misure: 'stima', colore: '#505050', appeso: null,
@@ -345,9 +334,10 @@ window.DATI_MAIOLICA = (function () {
   };
   // un pulsante sotto ogni tasto e una piastrella nel foro (il fondo della piastrella al filo
   // del sotto del coperchio: scostamento -2 = - spessore del coperchio)
-  for (const f of foriTasti) if (f.faccia === 'coperchio') {
+  for (const [n] of PAG) disposizione.tasti.push({ pezzo: 'pulsante', sottoForo: n, nome: n }); // come i Link di BASE
+  for (const f of foriTasti) if (/^Tasto/.test(f.nome)) {
     disposizione.tasti.push({ pezzo: 'pulsante', sottoForo: f.nome, nome: 'Pulsante ' + f.nome });
-    disposizione.tasti.push({ pezzo: 'piastrella', sopraForo: f.nome, scostamento: -2, nome: 'Piastrella ' + f.nome });
+    disposizione.tasti.push({ pezzo: 'piastrella', sopraForo: f.nome, scostamento: -2, colore: COLORI_FILE[(f.nome.slice(6) - 1) >> 3], nome: 'Piastrella ' + f.nome });
   }
 
   // ---------- Sostegni di base: pezzi stampati a parte (livello «Sostegni») ----------
@@ -371,9 +361,10 @@ window.DATI_MAIOLICA = (function () {
       ...['Pot 1', 'Pot 2', 'Pot 3', 'Pot 4'].map(n => ({ tipo: 'ripiano', sotto: n, nome: 'Staffa ' + n, attacco: 'coperchio', margine: 3, param: { gamba: 3, gambe: 2 } })),
     ],
     tasti: [
-      // un ripiano unico sotto i 24 pulsanti: piano di 2 mm su gambe, alto fino al fondo dei pulsanti
+      // un ripiano unico sotto i 32 pulsanti: piano di 2 mm su gambe, alto fino al fondo dei pulsanti
       // 4 gambe per lato: quella in mezzo cadrebbe sul Pico
-      { tipo: 'ripiano', sotto: foriTasti.filter(f => f.faccia === 'coperchio').map(f => 'Pulsante ' + f.nome), nome: 'Ripiano tasti', margine: 2, param: { gambe: 4 } },
+      { tipo: 'ripiano', sotto: foriTasti.filter(f => /^Tasto/.test(f.nome)).map(f => 'Pulsante ' + f.nome), nome: 'Ripiano tasti', margine: 2, param: { gambe: 4 } },
+      ...PAG.map(([n]) => ({ tipo: 'ripiano', sotto: n, nome: 'Staffa ' + n, attacco: 'coperchio', margine: [2, 0], param: { gamba: 2, gambe: 2 } })),
     ],
   };
 
@@ -388,21 +379,19 @@ window.DATI_MAIOLICA = (function () {
   //  - tasti alti 32 come BASE, ma a passo di millefori (sotto); comandi alti ALT_PROT (sotto).
   const GIOCO = 0.4, VITE_FONDO = 2.8, LARG_PROT = 160, PROF_PROT = 160;
   const MFX = 5, MFY = 8;         // angolo della millefori dei comandi (verso retro e sinistra): MFX conta solo se è intera (TAGLIO false)
-  // ---------- Tasti del PROT (versione 14, 29/12/2026): seguono i fori della millefori, perché un cappuccio tondo in un foro tondo fa vedere ogni scarto ----------
-  // Misure in fori da 2,54 dal centro della scocca (80, 80). I diesis stanno a mezzo passo, quindi il loro pulsante è girato di 90° (i piedini fanno 5 x 2 passi)
-  const TASTI_PROT = { passo: 7, fila: 6.5, stacco: 9.5, foro: 13.1 }; // passo 17,78; tra diesis e naturali 16,51; tra naturali dietro e diesis davanti 24,13; Ø del foro (+ GIOCO)
+  // ---------- Tasti del PROT (versione 14, 29/12/2026; quattro file dalla 16): seguono i fori della millefori, perché un cappuccio tondo in un foro tondo fa vedere ogni scarto ----------
+  // Misure in fori da 2,54 dal centro della scocca (80, 80). Pulsanti tutti girati uguale: i piedini fanno 5 x 2 passi
+  const TASTI_PROT = { passo: 7, fila: 7, stacco: 9, foro: 13.1 };     // passo 17,78 nei due versi; tra la fila 2 e la 3 22,86 (posto per le scritte); Ø del foro (+ GIOCO)
   const CAPPUCCIO_FUORI = 2.7;                                         // quanto sporge la cima del cappuccio dal coperchio (S: pulsante + cappuccio alti 12)
-  const COLORI_TASTI = { davanti: '#f4f1ea', dietro: '#f2c21a', diesis: '#1f4e9a' }; // bianco, giallo, blu: i naturali sono 14 e ogni colore ha 10 cappucci
   const tastiProt = (() => {
-    const T = TASTI_PROT, P = MF.passo, mm = x => +x.toFixed(3), y0 = PROF_PROT / 2 - (2 * T.fila + T.stacco) / 2 * P, x = k => mm(LARG_PROT / 2 + (k - 3) * T.passo * P);
-    const fila = (ottava, y, diesis, colore) => (diesis ? neri.map(([k, n]) => [n, k + 0.5]) : bianchi.map((n, k) => [n, k])).map(([n, k]) => ({ nome: n + ottava, x: x(k), y: mm(y), diesis, colore }));
-    return [...fila(4, y0 + (2 * T.fila + T.stacco) * P, false, COLORI_TASTI.davanti), ...fila(4, y0 + (T.fila + T.stacco) * P, true, COLORI_TASTI.diesis),
-      ...fila(5, y0 + T.fila * P, false, COLORI_TASTI.dietro), ...fila(5, y0, true, COLORI_TASTI.diesis)];
+    const T = TASTI_PROT, P = MF.passo, mm = x => +x.toFixed(3), y = [0, T.fila, T.fila + T.stacco, 2 * T.fila + T.stacco];
+    return Array.from({ length: 32 }, (_, i) => ({ nome: 'Tasto ' + (i + 1), x: mm(LARG_PROT / 2 + (i % 8 - 3.5) * T.passo * P), y: mm(PROF_PROT / 2 + (y[i >> 3] - y[3] / 2) * P), colore: COLORI_FILE[i >> 3] }));
   })();
-  // angolo della millefori dei tasti: i piedini dei diesis dietro stanno nelle righe 4 e 9, il centro a 6,5
-  const MTX = 5, MTY = +(tastiProt.find(t => t.nome === 'Do#5').y - MFT.by - 5.5 * MF.passo).toFixed(3), Z_MFT = +(32 - 2 - PULS12.alto - 1.6).toFixed(2);
-  // colonnine sotto la basetta (colonna, riga; mezzi numeri = tra due fori): lontane da Pico, massa e segnali della guida
-  const COLONNINE_TASTI = [[2.5, 1.5], [21.5, 1.5], [37.5, 1.5], [56.5, 1.5], [2.5, 17], [29.5, 17], [56.5, 17], [2.5, 33], [29.5, 33], [56.5, 33]];
+  // angolo della millefori dei tasti. In larghezza il blocco occupa 55 fori su 58: resta mezzo foro fuori centro, quindi la scheda sta 1,27 a sinistra del centro.
+  // I piedini del tasto 1 stanno nelle colonne 3 e 8 (centro 5,5) e nelle righe 5 e 7 (centro 6)
+  const MTX = +(tastiProt[0].x - MFT.bx - 4.5 * MF.passo).toFixed(3), MTY = +(tastiProt[0].y - MFT.by - 5 * MF.passo).toFixed(3), Z_MFT = +(32 - 2 - PULS12.alto - 1.6).toFixed(2);
+  // colonnine sotto la basetta (colonna, riga; mezzi numeri = tra due fori): lontane da Pico, pulsanti di pagina e piedini. Coi fili della matrice si ricontrollano
+  const COLONNINE_TASTI = [[2.5, 1.5], [21.5, 1.5], [37.5, 1.5], [56.5, 1.5], [2.5, 17.5], [29.5, 17.5], [56.5, 17.5], [2.5, 33], [29.5, 33], [56.5, 33]];
   const colonnaVite = (nome, x, y, h, d = 7) => ({ tipo: 'colonnina', pos: [x, y], nome, attacco: 'coperchio', unito: true, param: { d, foro: 2.2, h } });
   const viti = {
     // comandi: dietro ai due angoli (prima di In e dopo la tacca del cavo hub); davanti tre
@@ -475,6 +464,16 @@ window.DATI_MAIOLICA = (function () {
     nome: TAGLIO ? 'Scheda pannello, millefori tagliata 67 × 90' : 'Scheda pannello, millefori intera 150 × 90',
     note: 'Pico 2 in piedi sul bordo del retro (colonne 3-10, righe 1-20), 74HC4051 colonne 1-5 righe 23-33, 6N138 colonne 8-11 righe 23-26, resistenze davanti al 6N138, pettini nella colonna 1 e nelle colonne 13-19. Colonne contate dal bordo sinistro del pezzo da 67. Da ridisegnare foro per foro nel manuale prima di saldare',
     forme: [box(TAGLIO ? 67 : 150, 90, 1.6), zonaP(1, 1, 5, 20, 20, 'corpo', 'cavetti'), zonaP(13, 19, 23, 34, 20, 'corpo', 'cavetti'), zonaP(8, 11, 28, 34, 6, 'corpo', 'resistenze')] });
+  // i campi della versione 15 che la 16 cambia (modulo tasti a quattro file, 30/12/2026): note e quantità. La zona chiara di «mf_tasti» no: nei progetti salvati i tasti stanno dove stavano
+  const libPrima16 = {
+    pulsante: { note: '24 tasti + Shift + Aux + Link 1-4 di BASE: tutti usati, zero scorta. Nel PROT dal 29/12 non servono' },
+    pulsante7: { note: 'solo per PROT: Shift, Aux e Link 1-4 (6 usati). Momentaneo, normalmente aperto. Pannello fino a 4; fili da 12 cm, 22 AWG. Si infila da sotto, il dado va sopra. Dal venditore: tasto Ø 6, 12 sopra la battuta, 18 sotto coi fili piegati; corpo, contatti e dado sono stime' },
+    pulsante12: { note: 'solo per PROT: i 24 tasti (24 usati). Piedini a 12,5 × 5, cioè 5 × 2 passi della millefori (stima, dal modello Omron uguale): i diesis si montano girati di 90°. Sotto la millefori i piedini escono di 3 (stima)' },
+    cappuccio: { note: 'solo per PROT, sul perno dei pulsanti 12 × 12 (24 usati). 7 colori, 10 per colore: nero, verde, blu, giallo, rosso, grigio, bianco. Il colore è di ogni cappuccio sistemato (COLORI_TASTI nei dati), non di questa scheda. Ø 12,7 e altezza dal venditore; bordo e Ø 11,4 sono stime' },
+    basetta_aux1: { note: 'una per Shift, una per Aux, una per ogni Link: ci si salda il pulsante; si avvita con 2 viti M2,5 alle colonnine che scendono dal coperchio (interasse 16). Senza ritaglio: la stessa piastrina stampata. Nel PROT dal 29/12 non servono', qta: 6 },
+    tasto_aux: { note: 'come la piastrella dei tasti, più piccolo: sta nel foro 10 × 10 sopra il pulsante. Sei uguali: Shift, Aux e Link 1-4. Nel PROT dal 29/12 non servono', qta: 6 },
+    piastrella: { qta: 24 },
+  };
   // i campi della versione 13 che la 14 cambia (pulsanti veri del prototipo, 29/12/2026): solo le note
   const libPrima14 = {
     pulsante: { note: '24 tasti + Shift + Aux + Link 1-4: tutti usati, zero scorta' },
@@ -486,22 +485,22 @@ window.DATI_MAIOLICA = (function () {
   // Negli urti conta solo il ruolo «corpo», cioè ciò che sta dentro la scocca
   libreria.splice(libreria.findIndex(l => l.id === 'piastrella') + 1, 0,
     { id: 'pulsante7', nome: 'Pulsante da pannello 7 mm, già cablato (Gebildet)', breve: 'Pulsante pannello', negozio: 'Amazon', qta: 12, stato: 'arrivato', misure: 'stima', colore: '#2b2b2b', appeso: 'sotto',
-      note: 'solo per PROT: Shift, Aux e Link 1-4 (6 usati). Momentaneo, normalmente aperto. Pannello fino a 4; fili da 12 cm, 22 AWG. Si infila da sotto, il dado va sopra. Dal venditore: tasto Ø 6, 12 sopra la battuta, 18 sotto coi fili piegati; corpo, contatti e dado sono stime',
+      note: 'solo per PROT: Shift, Aux, Link 1-4 e Pag 1-4 (10 usati). Momentaneo, normalmente aperto. Pannello fino a 4; fili da 12 cm, 22 AWG. Si infila da sotto, il dado va sopra. Dal venditore: tasto Ø 6, 12 sopra la battuta, 18 sotto coi fili piegati; corpo, contatti e dado sono stime',
       forme: [box(10, 6, 4, 0, 2, 0, 'corpo', 'fili piegati'), box(7, 4, 4.8, 1.5, 3, 4, 'corpo', 'contatti'), cil(PULS7.corpo, +(PULS7.sotto - 8.8).toFixed(2), '+z', 5, 5, 8.8),
         cil(7, 5.4, '+z', 5, 5, PULS7.sotto, 'boccola'), cil(PULS7.dado, 2, '+z', 5, 5, PULS7.sotto + 2, 'boccola'), cil(6, 12, '+z', 5, 5, PULS7.sotto, 'albero')] },
     { id: 'pulsante12', nome: 'Pulsante 12 x 12 x 7,3 THT', breve: 'Pulsante 12', negozio: 'Amazon', qta: 70, stato: 'arrivato', misure: 'venditore', colore: '#333333', appeso: null,
-      note: 'solo per PROT: i 24 tasti (24 usati). Piedini a 12,5 × 5, cioè 5 × 2 passi della millefori (stima, dal modello Omron uguale): i diesis si montano girati di 90°. Sotto la millefori i piedini escono di 3 (stima)',
+      note: 'solo per PROT: i 32 tasti (32 usati). Piedini a 12,5 × 5, cioè 5 × 2 passi della millefori (stima, dal modello Omron uguale): tutti girati uguale, piedini a sinistra e a destra. Sotto la millefori i piedini escono di 3 (stima)',
       forme: [box(12, 12, 3.7), box(3.8, 3.8, +(PULS12.alto - 3.7).toFixed(2), 4.1, 4.1, 3.7, 'corpo', 'perno'),
         ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => box(0.4, 1, PULS12.sotto + 1.6, +(6 + a * 6.25 - 0.2).toFixed(2), 6 + b * 2.5 - 0.5, -PULS12.sotto - 1.6, 'albero', 'piedino'))] },
     { id: 'cappuccio', nome: 'Cappuccio tondo Ø 12,7 × 5,4', breve: 'Cappuccio', negozio: 'Amazon', qta: 70, stato: 'arrivato', misure: 'stima', colore: '#f4f1ea', appeso: 'sopra',
-      note: 'solo per PROT, sul perno dei pulsanti 12 × 12 (24 usati). 7 colori, 10 per colore: nero, verde, blu, giallo, rosso, grigio, bianco. Il colore è di ogni cappuccio sistemato (COLORI_TASTI nei dati), non di questa scheda. Ø 12,7 e altezza dal venditore; bordo e Ø 11,4 sono stime',
+      note: 'solo per PROT, sul perno dei pulsanti 12 × 12 (32 usati, 8 per colore). 7 colori, 10 per colore: nero, verde, blu, giallo, rosso, grigio, bianco. Il colore è di ogni cappuccio sistemato (COLORI_FILE nei dati), non di questa scheda. Ø 12,7 e altezza dal venditore; bordo e Ø 11,4 sono stime',
       forme: [cil(CAPPUCCIO.d, CAPPUCCIO.bordo, '+z', CAPPUCCIO.d / 2, CAPPUCCIO.d / 2, 0, 'albero'), cil(CAPPUCCIO.sopra, +(CAPPUCCIO.alto - CAPPUCCIO.bordo).toFixed(2), '+z', CAPPUCCIO.d / 2, CAPPUCCIO.d / 2, CAPPUCCIO.bordo)] });
   libreria.push(
     // id nuovo: i progetti salvati prima tengono la loro «basetta_aux» da 50 x 12, per due pulsanti
-    { id: 'basetta_aux1', nome: 'Basetta Shift / Aux / Link 12 × 22 (ritaglio di millefori)', breve: 'Basetta pulsante', negozio: 'ritaglio', qta: 6, stato: 'da stampare', misure: 'stima', colore: '#c8a35a', appeso: null,
-      note: 'una per Shift, una per Aux, una per ogni Link: ci si salda il pulsante; si avvita con 2 viti M2,5 alle colonnine che scendono dal coperchio (interasse 16). Senza ritaglio: la stessa piastrina stampata. Nel PROT dal 29/12 non servono', forme: [box(12, 22, 1.6), box(8, 9, 2.5, 2, 6.5, -2.5, 'corpo', 'saldature e fili')] },
-    { id: 'tasto_aux', nome: 'Tasto Shift / Aux / Link 9,4 × 9,4', breve: 'Tasto pulsante', negozio: 'da stampare', qta: 6, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
-      note: 'come la piastrella dei tasti, più piccolo: sta nel foro 10 × 10 sopra il pulsante. Sei uguali: Shift, Aux e Link 1-4. Nel PROT dal 29/12 non servono', forme: [box(9.4, 9.4, 5)] },
+    { id: 'basetta_aux1', nome: 'Basetta Shift / Aux / Link 12 × 22 (ritaglio di millefori)', breve: 'Basetta pulsante', negozio: 'ritaglio', qta: 10, stato: 'da stampare', misure: 'stima', colore: '#c8a35a', appeso: null,
+      note: 'una per Shift, una per Aux, una per ogni Link e ogni Pag: ci si salda il pulsante; si avvita con 2 viti M2,5 alle colonnine che scendono dal coperchio (interasse 16). Senza ritaglio: la stessa piastrina stampata. Nel PROT dal 29/12 non servono', forme: [box(12, 22, 1.6), box(8, 9, 2.5, 2, 6.5, -2.5, 'corpo', 'saldature e fili')] },
+    { id: 'tasto_aux', nome: 'Tasto Shift / Aux / Link 9,4 × 9,4', breve: 'Tasto pulsante', negozio: 'da stampare', qta: 10, stato: 'da stampare', misure: 'stima', colore: '#f4efe3', appeso: 'sopra',
+      note: 'come la piastrella dei tasti, più piccolo: sta nel foro 10 × 10 sopra il pulsante. Dieci uguali: Shift, Aux, Link 1-4 e Pag 1-4. Nel PROT dal 29/12 non servono', forme: [box(9.4, 9.4, 5)] },
     { id: 'spina_hub', nome: 'Spina USB-A del cavo dell\'hub', breve: 'Spina hub', negozio: 'già mio', qta: 1, stato: 'arrivato', misure: 'stima', colore: '#222222', appeso: null,
       note: 'lo spazio per la spina infilata nella Nano; il cavo esce dalla tacca del retro', forme: [box(16, 30, 8)] },
     { id: 'pettine_nano', nome: 'Pettine 40 poli della Nano, coi fili saldati', breve: 'Pettine Nano', negozio: 'Waveshare', qta: 1, stato: 'ordinato', misure: 'stima', colore: '#333333', appeso: null,
@@ -555,13 +554,14 @@ window.DATI_MAIOLICA = (function () {
     { tipo: 'colonnine', sotto: 'Scheda pannello', nome: 'Colonnina scheda pannello', unito: true, param: { d: 6, foro: 2.2 } },
     ...(TAGLIO ? hifiFori.map(([x, y], i) => ({ tipo: 'colonnina', pos: [x, y], nome: `Colonnina HiFiBerry ${i + 1}`, attacco: 'fondo', unito: true, param: { d: 6, foro: 2.2, h: 10 } })) : []),
   ];
-  // Modulo tasti: millefori intera sotto i 24 pulsanti 12 x 12 (blocco dei tasti al centro); la scheda appoggia su 10 colonnine unite al fondo, non su un ripiano: sotto ci
+  // Modulo tasti: millefori intera sotto i 32 pulsanti 12 x 12 (blocco dei tasti al centro); la scheda appoggia su 10 colonnine unite al fondo, non su un ripiano: sotto ci
   // sono stagno e fili. «invece»: nei progetti salvati quel pezzo tiene il posto di questo (aggiungiMancanti). Pico tasti sotto la scheda su un rialzo di 5, con la
   // micro-USB nel suo foro del retro (il modulo tasti va all'hub).
   disposizione.tasti_prot = [
     ...tastiProt.flatMap(t => [
-      { pezzo: 'pulsante12', sottoForo: t.nome, rz: t.diesis ? 90 : 0, nome: 'Pulsante ' + t.nome },
+      { pezzo: 'pulsante12', sottoForo: t.nome, nome: 'Pulsante ' + t.nome },
       { pezzo: 'cappuccio', sopraForo: t.nome, scostamento: +(CAPPUCCIO_FUORI - CAPPUCCIO.alto + CAPPUCCIO.bordo).toFixed(2), colore: t.colore, nome: 'Cappuccio ' + t.nome, invece: 'Piastrella ' + t.nome }]),
+    ...PAG.map(([n]) => ({ pezzo: 'pulsante7', sottoForo: n, nome: n })), // gli stessi dei Link: scendono a z 12, dietro la basetta e ai lati del Pico
     { pezzo: 'pico_t', x: 69.5, y: 2, z: 7, rz: 90, nome: 'Pico tasti' },
     { pezzo: 'mf_tasti', x: MTX, y: MTY, z: Z_MFT, nome: 'Basetta tasti' }, // sotto i pulsanti (7,3), che toccano il coperchio col perno
   ];
@@ -581,7 +581,7 @@ window.DATI_MAIOLICA = (function () {
       s.promemoria = PROMEMORIA;
     } else {
       const f = s.fori.find(x => x.nome === 'Micro-USB Pico');
-      s.fori = [...tastiProt.map(t => cerchio(t.nome, 'coperchio', TASTI_PROT.foro, t.x, t.y)), f];
+      s.fori = [...tastiProt.map(t => cerchio(t.nome, 'coperchio', TASTI_PROT.foro, t.x, t.y)), ...PAG.map(([n, x]) => cerchio(n, 'coperchio', 7, x + DX, Y_PAG)), f];
       f.u += DX; Object.assign(f, { larg: 12, alt: 8, raggio: 1.5, segue: 'Pico tasti' }); // passa la spina del cavo (stima), segue il Pico
     }
     for (const f of s.fori) if (f.forma === 'cerchio') f.d = +(f.d + GIOCO).toFixed(2); else { f.larg = +(f.larg + GIOCO).toFixed(2); f.alt = +(f.alt + GIOCO).toFixed(2); }
@@ -630,7 +630,7 @@ window.DATI_MAIOLICA = (function () {
     { id: 'prot', nome: 'MAIOLICA PROT', scocche: ['comandi_prot', 'tasti_prot'], spiega: 'scocca del prototipo (due moduli quadrati 160 x 160): modulo comandi basso (alto ' + ALT_PROT + ') con computer e HiFiBerry affiancati (10 cavetti), prese solo sul retro, niente staffe; basetta tasti millefori intera; hub e chiavetta fuori, fori con 0,4 mm di gioco, fondo avvitato' },
   ];
 
-  return { scocche, libreria, disposizione, sostegni, progetti, comandi, cavi, capi, COLORI_CAVI, libPrima5, libPrima6, libPrima7, libPrima8, libPrima9, libPrima13, libPrima14 };
+  return { scocche, libreria, disposizione, sostegni, progetti, comandi, cavi, capi, COLORI_CAVI, libPrima5, libPrima6, libPrima7, libPrima8, libPrima9, libPrima13, libPrima14, libPrima16 };
 })();
 /* ===================== FINE DEI DATI ===================== */
 </script>
@@ -909,7 +909,7 @@ function vistaPredefinita() {
   return { attiva: null, guscio: 'trasparente', opacita: 0.3, esploso: 0, sezione: 'no', sezPos: 50, sezInverti: false, passo: 1, dentro: true, etichetteStima: false, nascoste: [], sostegni: true, scritte: true, cavi: false };
 }
 
-const VERSIONE = 15; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
+const VERSIONE = 16; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: libreria allineata agli acquisti (21/12), MAIOLICA PROT completo;
                     // 4: banco che si apre vuoto, millefori intere nel PROT, niente prolunghe USB-A (21/12 sera);
                     // 5: modulo comandi PROT basso (Nano corretta, HiFiBerry dalla foto, scheda pannello tagliata, pezzi nuovi);
                     // 6: HiFiBerry coi cavetti infilati sui dentini (20 mm liberi sopra il connettore), comandi PROT alto 43;
@@ -921,7 +921,8 @@ const VERSIONE = 15; // 2: fori collegati ai pezzi, niente cuffie, texture; 3: l
                     // 12: HOLD (Link 1 + 3) e BASE (Link 1 + 4) incisi, «+ shift: LOCK CELLS» disegnato sotto Aux (26/12);
                     // 13: via il jack Pedale, In e Out a 21; ottave staccate; scritte sopra i tasti neri e legenda delle combo, solo disegno (26/12);
                     // 14: pulsanti veri del prototipo (29/12), solo PROT: da pannello Ø 7 per Shift, Aux e Link, 12 x 12 col cappuccio tondo per i tasti; comandi alto 49;
-                    // 15: microfono interno, solo PROT (foro Mic e scheda «Microfono»); livello «Cavi»: i dati non stanno nel progetto, solo vista.cavi
+                    // 15: microfono interno, solo PROT (foro Mic e scheda «Microfono»); livello «Cavi»: i dati non stanno nel progetto, solo vista.cavi;
+                    // 16: modulo tasti a quattro file da otto e quattro pulsanti di pagina, BASE e PROT (30/12); i fili dei tasti arrivano con la matrice
 // idProgetto: 'vuoto' (banco vuoto: niente scocche, solo la libreria), 'scocca' (una scocca nuova vuota)
 // o l'id di un progetto pronto (MAIOLICA BASE, MAIOLICA PROT)
 function statoIniziale(idProgetto = 'vuoto') {
@@ -1551,7 +1552,7 @@ const INCISIONE = { prof: 0.6, tratto: 0.9, alt: 5.2, stacco: 1.2, aria: 2,
    nome: sopra il foro, o sotto con «giu»; tondo: si sta fuori dal pomello; sotto: gli shortcut, una riga ciascuno. */
 const SCRITTE = {
   nome: { alt: 3, colore: '#14213d' }, schermo: { alt: 2.3, colore: '#14213d' }, shortcut: { alt: 2.3, colore: '#b23a0e' }, nota: { alt: 3.6, colore: '#14213d' },
-  notaTonda: { alt: 2.5, colore: '#14213d' }, notaTondaChiara: { alt: 2.5, colore: '#ffffff' }, // sui cappucci tondi (Ø 11,4 in cima): più piccole, bianche su quelli scuri
+  notaChiara: { alt: 3.6, colore: '#ffffff' }, notaTonda: { alt: 2.5, colore: '#14213d' }, notaTondaChiara: { alt: 2.5, colore: '#ffffff' }, // sui cappucci tondi (Ø 11,4 in cima): più piccole, bianche su quelli scuri
   extra: { alt: 1.8, colore: '#b23a0e' }, gruppo: { alt: 1.9, colore: '#14213d' }, titolo: { alt: 2.3, colore: '#14213d' },
   stacco: 1.6,     // tra il bordo del foro e la scritta
   pomello: 9.5,    // dal centro di un encoder o di una manopola: fuori dal pomello (raggio 7,5)
@@ -1564,10 +1565,24 @@ const SCRITTE = {
     'Shift': { nome: 'SHIFT', sotto: ['tap: CELL', 'hold: MENU'] }, 'Aux': { nome: 'AUX', sotto: ['+ white: SLOT', '+ black: CELLS', '+ shift: LOCK CELLS'] },
     'Finestra OLED 1': { nome: 'OLED 1', stile: 'schermo' }, 'Finestra OLED 2': { nome: 'OLED 2', stile: 'schermo' },
     'Link 1': { nome: 'LINK 1', stacco: 'link' }, 'Link 2': { nome: 'LINK 2', stacco: 'link' }, 'Link 3': { nome: 'LINK 3', stacco: 'link' }, 'Link 4': { nome: 'LINK 4', stacco: 'link' },
+    'Pag 1': { nome: '1', stile: 'shortcut' }, 'Pag 2': { nome: '2', stile: 'shortcut' }, 'Pag 3': { nome: '3', stile: 'shortcut' }, 'Pag 4': { nome: '4', stile: 'shortcut' },
     'Encoder 1': { nome: 'MENU', tondo: true }, 'Encoder 2': { nome: 'CELL', tondo: true }, 'Volume': { nome: 'VOL', tondo: true }, 'Encoder 3': { nome: 'PAGES', tondo: true },
     'Manopola 1': { nome: 'KNOB 1', tondo: true, giu: true }, 'Manopola 2': { nome: 'KNOB 2', tondo: true, giu: true },
     'Manopola 3': { nome: 'KNOB 3', tondo: true, giu: true }, 'Manopola 4': { nome: 'KNOB 4', tondo: true, giu: true },
   },
+  // modulo tasti a quattro file (versione 16): sopra le file 1 e 3 cosa fa il tasto, sui tasti il numero di COMANDI.md, sotto le file 2 e 4 il nome. Le stesse di virtuale/maiolica.js
+  quattro: {
+    funzioni: ['SUS2', 'SUS4', '6TH', '7TH', '9TH', 'MIN/MAJ', 'INV', 'STRUM', ...Array(8), '8VB', '8VA', 'BEND', 'PITCH', 'SHARP', 'FLAT', 'TREM', 'VIB'],
+    file: { 'Tasto 9': 'CHORDS', 'Tasto 25': 'NOTES' }, pagine: 'PAGE',
+    su: 2.2, giu: 1.2,       // dal bordo del foro: la scritta sopra (il tasto sporge: più vicino, dal davanti non si legge), il nome della fila sotto
+    legenda: 9.8,            // dal bordo davanti della fila 4 al piede dei titoli
+    gruppi: [
+      ['AUX +', ['white, yellow', 'loop slot 1-14'], ['2+ of them', 'chain'], ['blue, green', 'cell 1-5, 6-10'], ['hold', 'next page'], ['on INFO', 'links 1-4']],
+      ['STEP MODE', ['blue, white', 'Ch step 1-16'], ['green, yellow', 'Nt step 1-16'], ['hold + KNOB 1-2', 'degree, octave'], ['hold + KNOB 3-4', 'chord, dynamics'], ['PAR: hold + KNOB', 'step value'], ['TIME page + key', 'length']],
+      ['KEYS', ['Ch Snd:Off: notes'], ['Nt Snd:Off: chords']],
+    ],
+  },
+  // da qui a «legenda»: il modulo a 24 tasti dei progetti salvati prima della versione 16
   // sopra i tasti neri (versione 13): cosa fa il nero e, sotto e più piccolo, cosa fa quando tutta la tastiera suona una cosa sola
   // (ottava davanti con ChSound:Off, ottava dietro con NtSound:Off). Solo se sopra il nero c'è posto: ottave staccate
   neri: {
@@ -1586,7 +1601,7 @@ const SCRITTE = {
       ['KEYS', ['Ch Snd:Off', 'all notes'], ['Nt Snd:Off', 'all chords'], ['blacks: small print']],
     ],
   },
-  tasti: /^(Do|Re|Mi|Fa|Sol|La|Si)#?\d$/, // tra un foro e l'altro ci sono 2 mm: il nome va sulla faccia del tasto (senza piastrella, nel foro)
+  tasti: /^(Do|Re|Mi|Fa|Sol|La|Si)#?\d$|^Tasto \d+$/, // tra un foro e l'altro ci sono 2 mm: il nome va sulla faccia del tasto (senza piastrella, nel foro)
 };
 // lettera -> [larghezza, contorno, buchi interni...], mm, origine in basso a sinistra
 const LETTERE_INCISE = (() => {
@@ -1935,7 +1950,10 @@ function disegnaScritte(s, v) {
   const sopraNero = C.neriStacco + C.extra.alt + C.neriRiga + C.shortcut.alt, foro = n => s.fori.find(f => f.nome === n && f.faccia === 'coperchio');
   const libero = f => { const b = ingombroForo(f); return b.v0 - Math.max(0, ...s.fori.filter(g => g !== f && g.faccia === 'coperchio').map(ingombroForo).filter(g => g.u0 < b.u1 && g.u1 > b.u0 && g.v1 <= b.v0).map(g => g.v1)); };
   const basso = foro('Do#4'), staccate = basso && libero(basso) >= sopraNero + 0.5; // nelle scocche di prima, con le ottave attaccate, queste scritte non ci sono
-  if (staccate && foro('Do#5')) disegnaLegenda(s, ingombroForo(foro('Do#5')).v0 - sopraNero - C.legenda.sotto, scrivi);
+  if (staccate && foro('Do#5')) disegnaLegenda(s, C.legenda.gruppi, ingombroForo(foro('Do#5')).v0 - sopraNero - C.legenda.sotto - (Math.max(...C.legenda.gruppi.map(g => g.length)) - 1) * C.riga, C.margine, scrivi);
+  const t1 = foro('Tasto 1'), t25 = foro('Tasto 25'), p1 = foro('Pag 1');
+  if (t25) disegnaLegenda(s, C.quattro.gruppi, ingombroForo(t25).v1 + C.quattro.legenda, ingombroForo(t25).u0, scrivi);
+  if (t1 && p1) scrivi(C.quattro.pagine, 'gruppo', ingombroForo(t1).u0, p1.v + C.gruppo.alt / 2, zc, true);
   let coperti = null; // i pezzi appoggiati sul coperchio, solo se servono
   for (const f of s.fori) {
     if (f.faccia !== 'coperchio') continue;
@@ -1948,8 +1966,15 @@ function disegnaScritte(s, v) {
       coperti ||= pezziDi(s).filter(p => appesoCoperchio(p) && pezzoVisibile(p)).map(p => Object.assign(geoPezzo(p), { colore: p.colore || defDi(p).colore })).filter(g => g.max.z > zc);
       const cima = coperti.filter(g => g.min.x < f.u && g.max.x > f.u && g.min.y < f.v && g.max.y > f.v).sort((a, b) => b.max.z - a.max.z)[0];
       const tonda = cima && cima.L.forme.some(x => x.tipo === 'cilindro' && (x.ruolo || 'corpo') === 'corpo'); // un cappuccio, non una piastrella
-      const st = !tonda ? 'nota' : scuro(cima.colore) ? 'notaTondaChiara' : 'notaTonda';
-      scrivi(f.nome, st, f.u, f.v + C[st].alt / 2, Math.max(zc, cima ? cima.max.z : 0));
+      const st = !tonda ? (cima && scuro(cima.colore) ? 'notaChiara' : 'nota') : scuro(cima.colore) ? 'notaTondaChiara' : 'notaTonda';
+      const num = /^Tasto (\d+)$/.exec(f.nome)?.[1], Q = C.quattro;
+      scrivi(num || f.nome, st, f.u, f.v + C[st].alt / 2, Math.max(zc, cima ? cima.max.z : 0));
+      if (num) {
+        const b = ingombroForo(f), fa = Q.funzioni[num - 1], fila = Q.file[f.nome];
+        if (fa) scrivi(fa, 'shortcut', f.u, b.v0 - Q.su);
+        if (fila) scrivi(fila, 'gruppo', b.u0, b.v1 + Q.giu + C.gruppo.alt, zc, true);
+        continue;
+      }
       if (!staccate) continue;
       const b = ingombroForo(f), d = C.neri[f.nome], fila = C.file[f.nome];
       if (d) { scrivi(d[1], 'extra', f.u, b.v0 - C.neriStacco); scrivi(d[0], 'shortcut', f.u, b.v0 - C.neriStacco - C.extra.alt - C.neriRiga); }
@@ -1957,15 +1982,15 @@ function disegnaScritte(s, v) {
     }
   }
 }
-// la legenda delle combo: gruppi affiancati, larghi quanto serve, distribuiti nella larghezza; ultima = piede dell'ultima riga
-function disegnaLegenda(s, ultima, scrivi) {
-  const C = SCRITTE, L = C.legenda, n = Math.max(...L.gruppi.map(g => g.length)), prima = ultima - (n - 1) * C.riga;
-  if (prima - C.titolo.alt < C.margine) return; // non c'è posto dietro i tasti
+// la legenda delle combo: gruppi affiancati, larghi quanto serve, distribuiti nella larghezza; prima = piede dei titoli, m = margine a sinistra e a destra
+function disegnaLegenda(s, gruppi, prima, m, scrivi) {
+  const C = SCRITTE, L = C.legenda, n = Math.max(...gruppi.map(g => g.length));
+  if (prima - C.titolo.alt < C.margine || prima + (n - 1) * C.riga > s.guscio.prof - 2) return; // non c'è posto
   const largo = (t, st) => scrittaPiana(t, st).largo;
-  const mis = L.gruppi.map(([t, ...r]) => { const due = r.filter(x => x[1]), a = Math.max(...due.map(x => largo(x[0], 'shortcut'))), b = Math.max(...due.map(x => largo(x[1], 'shortcut'))); return { a, w: Math.max(largo(t, 'titolo'), a + L.spazio + b, ...r.map(x => x[1] ? 0 : largo(x[0], 'shortcut'))) }; });
-  const aria = (s.guscio.larg - 2 * C.margine - mis.reduce((q, m) => q + m.w, 0)) / (mis.length - 1);
-  let u = C.margine;
-  L.gruppi.forEach(([t, ...r], i) => {
+  const mis = gruppi.map(([t, ...r]) => { const due = r.filter(x => x[1]), a = Math.max(...due.map(x => largo(x[0], 'shortcut'))), b = Math.max(...due.map(x => largo(x[1], 'shortcut'))); return { a, w: Math.max(largo(t, 'titolo'), a + L.spazio + b, ...r.map(x => x[1] ? 0 : largo(x[0], 'shortcut'))) }; });
+  const aria = (s.guscio.larg - 2 * m - mis.reduce((q, m) => q + m.w, 0)) / (mis.length - 1);
+  let u = m;
+  gruppi.forEach(([t, ...r], i) => {
     scrivi(t, 'titolo', u, prima, undefined, true);
     r.forEach(([a, b], k) => { const v = prima + (k + 1) * C.riga; scrivi(a, 'shortcut', u, v, undefined, true); if (b) scrivi(b, 'shortcut', u + mis[i].a + L.spazio, v, undefined, true); });
     u += mis[i].w + aria;
@@ -2778,6 +2803,7 @@ function sistemaStato(o) {
   if (o.versione < 13) aggiornaVersione13(o);
   if (o.versione < 14) aggiornaVersione14(o);
   if (o.versione < 15) aggiornaVersione15(o);
+  if (o.versione < 16) aggiornaVersione16(o);
   return o;
 }
 // progetti salvati prima del 21/12/2026: via le cuffie, fori collegati ai pezzi che li forano
@@ -2928,6 +2954,12 @@ function aggiornaVersione15(o) {
   const { parti } = allineaLibreria(o, {});
   o.versione = 15;
   if (parti.length) avvisa(`Libreria versione 15 (microfono interno): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati. Per metterlo in un modulo PROT: «Aggiungi a PROT i pezzi che mancano».`);
+}
+// versione 16 (30/12/2026): modulo tasti a quattro file. Cambiano note e quantità della libreria; scocche, fori e pezzi restano dove sono.
+function aggiornaVersione16(o) {
+  const { parti } = allineaLibreria(o, window.DATI_MAIOLICA.libPrima16);
+  o.versione = 16;
+  if (parti.length) avvisa(`Libreria versione 16 (modulo tasti a quattro file): ${parti.join('; ')}. Scocche, fori e pezzi sistemati non sono stati toccati. Per i 32 tasti e i pulsanti di pagina: «Nuovo» → MAIOLICA PROT o BASE.`);
 }
 // versione 12 (26/12/2026): HOLD e BASE incisi. Le prende chi ha già le scritte della 10; seguono i fori. Nient'altro cambia.
 function aggiornaVersione12(o) {
@@ -3782,7 +3814,7 @@ function pannelloRiepilogo() {
 }
 // riga «Comando»: sigla, funzione e piedino dalla tabella «comandi» dei dati (solo nei moduli comandi)
 function rigaComando(s, nome, chiave) {
-  const c = /^comandi/.test(s?.preset || '') && !vecchiComandi(s) ? window.DATI_MAIOLICA.comandi.find(x => x[chiave] === nome) : null;
+  const c = /^(comandi|tasti)/.test(s?.preset || '') && !vecchiComandi(s) ? window.DATI_MAIOLICA.comandi.find(x => x[chiave] === nome) : null;
   return c ? el('div', { class: 'info' }, el('b', {}, 'Comando ' + c.sigla), ': ' + c.fa, el('div', { class: 'tenue' }, c.pin)) : null;
 }
 // un modulo salvato prima della versione 7 ha ancora Aux 1 e Aux 2: lì gli stessi nomi facevano altro
@@ -4659,6 +4691,7 @@ document.getElementById('bIncollaClaude').onclick = finestraIncolla;
 function aggiungiMancanti(s, idPreset) {
   const D = window.DATI_MAIOLICA, dati = D.scocche.find(x => x.id === idPreset);
   if (!dati) return;
+  if (idPreset === 'tasti_prot' && s.fori.some(f => f.nome === 'Do4')) { messaggio(`«${s.nome}» è il modulo di prima, a 24 tasti: i 32 tasti nuovi cadrebbero sopra. Per quello nuovo: «Nuovo» → MAIOLICA PROT.`); return; }
   const fori = [], pezzi = [];
   for (const f of dati.fori) if (!s.fori.some(h => h.nome === f.nome)) { const n = sistemaForo(clona(f)); const et = n.segue; n.segue = null; s.fori.push(n); fori.push([n, et]); }
   for (const voce of (D.disposizione[idPreset] || [])) {

@@ -166,10 +166,11 @@ modelli non cambiano mai.
     Manopola 1-4         x 24 · 58 · 92 · 126 y 127  x 29 · 63 · 97 · 131  y 132
   PROT = BASE + 5 in x e in y (costanti DX e DY nel blocco dei dati), tranne
   la x di Shift (uguale) e di Aux (+10, DX_AUX).
-  I 24 tasti di BASE (nel PROT dal 29/12 è diverso, vedi sotto): passo 17, tasti da 15; tra le due ottave 7,62 in più (STACCO_OTTAVE,
-  3 fori della millefori). Blocco di 117 x 73,62 al centro della scocca
-  in tutti e due i versi (costanti X0 e Y0). Primo tasto a x 16,5; fila
-  dietro a y 38,19.
+    Pag 1-4 (modulo tasti) x 24 · 58 · 92 · 126 y 22  x 29 · 63 · 97 · 131 y 22
+  I 32 tasti di BASE (versione 16; nel PROT è diverso, vedi sotto): quattro
+  file da otto, passo 17, tasti da 15; tra la fila 2 e la 3 8 mm in più
+  (STACCO_FILE), per le scritte. Blocco di 134 x 74 al centro della scocca,
+  come nella virtuale: centri a x 15,5 e a y 45,5 62,5 87,5 104,5.
   In BASE, sul retro: In u 37, Out 58, MIDI in 79, MIDI out 90,
   USB-C 102, Accensione 115,5, USB 1 / USB 2 131,5. A sinistra di In ci
   sta la staffa di Shift. I due OLED hanno una staffa sola. BASE dentro non è
@@ -258,18 +259,21 @@ modelli non cambiano mai.
       coperchio girato di 90° sul retro (APERTURA), 20 mm in più (TAGLIO_CAVI).
     - Cavo dell'hub: ci passa con mezzo millimetro per lato e pieghe strette.
 
-  Modulo tasti PROT (versione 14): 160 x 160, alto 32 come BASE. I tasti
+  Modulo tasti PROT (versione 16): 160 x 160, alto 32 come BASE. I tasti
   seguono i fori della millefori (TASTI_PROT): passo 17,78, fori tondi Ø 13,1.
-    Diesis dietro     y 51,43    x 35,55 53,33 88,89 106,67 124,45
-    Naturali dietro   y 67,94    x 26,66 44,44 62,22 80 97,78 115,56 133,34
-    Diesis davanti    y 92,07    x come i diesis dietro
-    Naturali davanti  y 108,58   x come i naturali dietro
-  Pulsanti 12 x 12 (i diesis girati di 90°) col cappuccio tondo, che sporge
-  di 2,7 (CAPPUCCIO_FUORI); colori in COLORI_TASTI. Basetta tasti (millefori
-  intera, 58 x 34 fori: stima) a x 5, y 34,37, z 21,1, su 10 colonnine unite al
-  fondo (COLONNINE_TASTI), lontane da saldature e fili. Pico tasti su un rialzo, a metà
-  larghezza, micro-USB nel suo foro 12 x 8 sul retro (cavo all'hub). Viti ai
-  quattro angoli.
+    Tasti 1-8, 9-16, 17-24, 25-32   y 50,79  68,57  91,43  109,21
+    Colonne                         x 17,77 35,55 53,33 71,11 88,89 106,67
+                                      124,45 142,23
+    Pag 1-4                         x 29 63 97 131, y 22, Ø 7
+  Pulsanti 12 x 12, tutti girati uguale, col cappuccio tondo, che sporge
+  di 2,7 (CAPPUCCIO_FUORI); colori in COLORI_FILE. Basetta tasti (millefori
+  intera, 58 x 34 fori: stima) a x 3,73 (mezzo foro a sinistra del centro),
+  y 35, z 21,1, su 10 colonnine unite al fondo (COLONNINE_TASTI). Pico tasti
+  su un rialzo, a metà larghezza, micro-USB nel suo foro 12 x 8 sul retro
+  (cavo all'hub). Viti ai quattro angoli.
+  Pag 1-4 sono pulsanti da pannello come i Link: scendono a z 12, 8 mm dietro
+  la basetta; Pag 2 e 3 stanno a 1,5 mm dal Pico (stime).
+  I fili dei tasti non ci sono ancora: arrivano con la matrice.
 
 Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
 In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
@@ -336,6 +340,12 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
   - versione 15 (29/12/2026): microfono interno e livello «Cavi», SOLO PROT.
     In un PROT salvato i cavi ci sono subito; il microfono lo mette «Aggiungi
     a PROT i pezzi che mancano». Foto in viste_v15.
+  - versione 16 (30/12/2026): modulo tasti a quattro file da otto e quattro
+    pulsanti di pagina, BASE e PROT. Fori «Tasto 1»-«Tasto 32» e «Pag 1»-«Pag 4».
+    Scritte in SCRITTE.quattro, le stesse di virtuale/maiolica.js. In un
+    progetto salvato cambiano solo note e quantità della libreria: i 24 tasti
+    restano, con le loro scritte, ma senza i fili nei «Cavi». Per il modulo
+    nuovo «Nuovo» → MAIOLICA PROT o BASE. Foto in viste_v16.
   - versione 11 (26/12/2026): scritte sul guscio, SOLO DISEGNO (niente in STL,
     Carta 1:1, CSV, lista pezzi, urti). Sul coperchio i nomi dei comandi e, in
     color cotto, gli shortcut (sotto Shift e Aux) e le incisioni della
@@ -453,7 +463,7 @@ Sostegni di base (già nei preset; in un progetto vecchio: scheda «Scocca»,
                   sola per i due OLED (solo la fascia davanti, perché dietro
                   ci sono i jack a 1,5 mm), una per ogni encoder, per Pot
                   Volume e per Pot 1-4 (gambe ai lati)
-  modulo tasti    (solo BASE) il Ripiano tasti: piano di 2 mm su 8 gambe sotto i 24
+  modulo tasti    (solo BASE) il Ripiano tasti: piano di 2 mm su 8 gambe sotto i 32
                   pulsanti (4 gambe per lato: quella di mezzo cadrebbe sul Pico).
                   DIFETTO NOTO, da correggere quando si studia BASE dentro: è
                   un piano pieno proprio dove passano stagno e fili dei
