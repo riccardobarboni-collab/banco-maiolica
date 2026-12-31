@@ -3,9 +3,9 @@ BANCO MAIOLICA
 
 Due file, stesso programma:
 
-  banco_maiolica.html          piccolo (375 kB), serve internet (scarica Three.js
+  banco_maiolica.html          piccolo (390 kB), serve internet (scarica Three.js
                                da cdn.jsdelivr.net)
-  banco_maiolica_offline.html  grande (3,8 MB), funziona anche senza internet
+  banco_maiolica_offline.html  grande (3,9 MB), funziona anche senza internet
 
 Online (da condividere): https://riccardobarboni-collab.github.io/banco-maiolica/
 (repository pubblico github.com/riccardobarboni-collab/banco-maiolica: c'è solo
@@ -22,7 +22,7 @@ La pagina si apre sempre col banco vuoto (la griglia) e il riquadro:
                              data, ora); c'è solo se c'è qualcosa
   Riapri «nome file»         il file dell'ultima volta (Chrome / Edge)
   Apri un file…, ☁ Apri dal cloud
-  MAIOLICA BASE, MAIOLICA PROT, Scocca nuova vuota
+  MAIOLICA BASE, PROT NO LIGHT, PROT LIGHT, Scocca nuova vuota
 «Chiudi» lascia il banco vuoto. «Nuovo» nella barra riapre il riquadro.
 Il banco vuoto non cancella mai niente: finché non lo tocchi non si salva
 niente, all'apertura nessun file e nessun cloud è collegato. Passando a un
@@ -129,14 +129,15 @@ aperto col doppio clic. Il browser e il file JSON restano il ripiego.
 Per la pagina su GitHub Pages: in Firebase, Authentication > Impostazioni >
 Domini autorizzati deve esserci riccardobarboni-collab.github.io.
 
-PROGETTI PRONTI: MAIOLICA BASE E MAIOLICA PROT
----------------------------------------------
+PROGETTI PRONTI: MAIOLICA BASE, PROT NO LIGHT, PROT LIGHT
+--------------------------------------------------------
 Il riquadro «Nuovo» (vedi APERTURA) offre:
   MAIOLICA BASE  lo strumento: modulo comandi e modulo tasti coi pezzi al
                  loro posto. L'unico pezzo USB è la «USB-A doppia» (presa
                  doppia impilata saldata sulla scheda pannello, fase 1) nel
                  foro «USB 1 / USB 2», che non cambia.
-  MAIOLICA PROT  la scocca del prototipo (fase 0): modulo comandi basso,
+  MAIOLICA PROT NO LIGHT
+                 la scocca del prototipo (fase 0): modulo comandi basso,
                  basetta tasti millefori intera, tutti i pezzi al loro
                  posto, senza urti. BASE non cambia.
                  In più rispetto a BASE:
@@ -145,6 +146,10 @@ Il riquadro «Nuovo» (vedi APERTURA) offre:
                    - fondo avvitato: colonnine unite al guscio (foro 2,2 per
                      vite M2,5 autofilettante) e fori Ø 2,8 nel fondo che
                      seguono le colonnine.
+  MAIOLICA PROT LIGHT
+                 come PROT NO LIGHT, con una luce per tasto. Cambia solo il
+                 modulo tasti (vedi «Modulo tasti PROT LIGHT»).
+Qui sotto «PROT» vuol dire tutti e due.
 Scegliere un progetto pronto fa una copia nuova, non collegata a niente: i
 modelli non cambiano mai.
 
@@ -166,11 +171,13 @@ modelli non cambiano mai.
     Manopola 1-4         x 24 · 58 · 92 · 126 y 127  x 29 · 63 · 97 · 131  y 132
   PROT = BASE + 5 in x e in y (costanti DX e DY nel blocco dei dati), tranne
   la x di Shift (uguale) e di Aux (+10, DX_AUX).
-    Pag 1-4 (modulo tasti) x 24 · 58 · 92 · 126 y 22  x 29 · 63 · 97 · 131 y 22
+    Pag 1-4 (modulo tasti) x 75 · 92 · 109 · 126 y 22
+                               PROT: x 77,66 · 95,44 · 113,22 · 131 y 22
+  (dalla versione 18: Pag 4 dov'era, gli altri al passo dei tasti).
   I 32 tasti di BASE (versione 16; nel PROT è diverso, vedi sotto): quattro
-  file da otto, passo 17, tasti da 15; tra la fila 2 e la 3 8 mm in più
-  (STACCO_FILE), per le scritte. Blocco di 134 x 74 al centro della scocca,
-  come nella virtuale: centri a x 15,5 e a y 45,5 62,5 87,5 104,5.
+  file da otto, passo 17, tasti da 15; tra la fila 2 e la 3 11 mm in
+  più (STACCO_FILE), per le scritte. Blocco di 134 x 77 al centro della scocca,
+  come nella virtuale: centri a x 15,5 e a y 44 61 89 106.
   In BASE, sul retro: In u 37, Out 58, MIDI in 79, MIDI out 90,
   USB-C 102, Accensione 115,5, USB 1 / USB 2 131,5. A sinistra di In ci
   sta la staffa di Shift. I due OLED hanno una staffa sola. BASE dentro non è
@@ -259,29 +266,44 @@ modelli non cambiano mai.
       coperchio girato di 90° sul retro (APERTURA), 20 mm in più (TAGLIO_CAVI).
     - Cavo dell'hub: ci passa con mezzo millimetro per lato e pieghe strette.
 
-  Modulo tasti PROT (versione 16): 160 x 160, alto 32 come BASE. I tasti
+  Modulo tasti PROT (versione 16, misure della 18): 160 x 160, alto 32 come BASE. I tasti
   seguono i fori della millefori (TASTI_PROT): passo 17,78, fori tondi Ø 13,1.
-    Tasti 1-8, 9-16, 17-24, 25-32   y 50,79  68,57  91,43  109,21
+    Tasti 1-8, 9-16, 17-24, 25-32   y 48,25  66,03  91,43  109,21
     Colonne                         x 17,77 35,55 53,33 71,11 88,89 106,67
                                       124,45 142,23
-    Pag 1-4                         x 29 63 97 131, y 22, Ø 7
+    Pag 1-4                         x 77,66 95,44 113,22 131, y 22, Ø 7
   Pulsanti 12 x 12, tutti girati uguale, col cappuccio tondo, che sporge
   di 2,7 (CAPPUCCIO_FUORI); colori in COLORI_FILE. Basetta tasti (millefori
   intera, 58 x 34 fori: stima) a x 3,73 (mezzo foro a sinistra del centro),
   y 35, z 21,1, su 10 colonnine unite al fondo (COLONNINE_TASTI). Pico tasti
-  su un rialzo, a metà larghezza, micro-USB nel suo foro 12 x 8 sul retro
+  su un rialzo, a x 42 (PICO_TASTI_X), micro-USB nel suo foro 12 x 8 sul retro
   (cavo all'hub). Viti ai quattro angoli.
   Pag 1-4 sono pulsanti da pannello come i Link: scendono a z 12, 8 mm dietro
-  la basetta; Pag 2 e 3 stanno a 1,5 mm dal Pico (stime).
-  I fili dei tasti non ci sono ancora: arrivano con la matrice.
+  la basetta; il Pico sta alla loro sinistra (stime). Al posto di prima, x 80,
+  starebbe 1 mm sotto Pag 1.
+  Fili (versione 17): 12 dalla matrice al Pico, 8 dei pulsanti di pagina.
+  Diodi e fili sulla basetta: GUIDA_prototipo.md, figure 2 e 3.
 
-Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT» mette un solo modulo.
+  Modulo tasti PROT LIGHT (versione 19): nasce da quello qui sopra, non è una
+  copia: se cambia una misura del PROT cambiano tutti e due. In più (LUCI_PROT):
+    - fori «Luce 1»-«Luce 32», Ø 2 + gioco, stessa x del tasto, a 8,89 dal suo
+      centro, sempre dietro (y 39,36 57,14 82,54 100,32).
+      Dal foro del tasto restano 0,93 di plastica;
+    - quattro strisce LED 141 x 4 x 2,1 (stima) sopra la basetta;
+    - le 7 colonnine sotto le strisce senza foro: si avvitano le 3 davanti;
+    - tre cavi dal Pico alla striscia 1-8. Diodo, resistenza, condensatore e le
+      tre curve tra una striscia e l'altra non sono disegnati;
+    - scritte: quelle sopra le file 1 e 3 più indietro, sopra la luce; CHORDS e
+      NOTES in verticale, a sinistra della loro fila.
+
+Scheda «Scocca»: «Aggiungi da MAIOLICA BASE / PROT NO LIGHT / PROT LIGHT»
+mette un solo modulo.
 In un modulo PROT, «Aggiungi a PROT i pezzi che mancano» mette i fori, i
-pezzi e i sostegni di MAIOLICA PROT che non ci sono (per nome: scheda
+pezzi e i sostegni di PROT che non ci sono (per nome: scheda
 pannello, Pico, 74HC4051, 6N138, Nano, HiFiBerry, viti
 degli schermi, aperture USB, basetta tasti...) senza toccare quelli già sistemati; Ctrl+Z annulla. Se la tua
 scocca è più piccola, i pezzi nuovi possono venire rossi: il messaggio lo
-dice. Per avere tutto il nuovo PROT: «Nuovo» → MAIOLICA PROT.
+dice. Per avere tutto il nuovo PROT: «Nuovo» → PROT NO LIGHT o PROT LIGHT.
 
 Un progetto salvato prima si aggiorna da solo all'apertura:
   - prima del 21/12/2026: via le cuffie e fori collegati ai loro pezzi;
@@ -346,6 +368,26 @@ Un progetto salvato prima si aggiorna da solo all'apertura:
     progetto salvato cambiano solo note e quantità della libreria: i 24 tasti
     restano, con le loro scritte, ma senza i fili nei «Cavi». Per il modulo
     nuovo «Nuovo» → MAIOLICA PROT o BASE. Foto in viste_v16.
+  - versione 17 (31/12/2026): i fili del modulo tasti, SOLO PROT. Un progetto
+    salvato non cambia; coi 24 tasti (senza «Pag 1») i fili non si disegnano.
+  - versione 18 (31/12/2026): modulo tasti, BASE e PROT: Pag 1-3 vicini a Pag 4,
+    PAGE SEQUENCER alla loro sinistra, due righe di scritte sopra le file 1 e 3
+    (blu: con Aux; cotto: la variazione), più posto tra la fila 2 e la 3, legenda
+    più corta. PROT: file 1 e 2 un foro più indietro, Pico tasti a x 42. Un
+    progetto salvato tiene fori e pezzi suoi: cambiano solo le scritte, e la riga
+    blu compare dove ci sta. Per il modulo nuovo «Nuovo» → MAIOLICA PROT o BASE.
+    Foto in viste_v18.
+  - versione 19 (31/12/2026): due prototipi. MAIOLICA PROT si chiama PROT NO
+    LIGHT (stesso id, niente si sposta); accanto PROT LIGHT, con le luci dei
+    tasti. Un PROT salvato si apre com'era ed è un NO LIGHT: cambia solo la
+    libreria, che prende la scheda «Striscia LED». Foto in viste_v19.
+  - versione 20 (31/12/2026): incisioni dei comandi come nella virtuale, BASE e
+    PROT: LOAD PAGE, SAVE PRESET, INPUT ON/OFF (una riga sopra la linea e una
+    sotto), HOLD 1+3 e PANIC 2+4 su una linea sola sopra i Link, BASE sotto.
+    Lettere alte 4,2 col tratto da 0,8 (INCISIONE.piccola); SHIFT: BPM resta
+    alta 5,2. Le prendono anche i progetti salvati, all'apertura; fori e pezzi
+    non cambiano. Sotto Aux resta solo «+ shift: LOCK CELLS» (disegnata): via le
+    righe dei tasti bianchi e neri. Foto in viste_v20.
   - versione 11 (26/12/2026): scritte sul guscio, SOLO DISEGNO (niente in STL,
     Carta 1:1, CSV, lista pezzi, urti). Sul coperchio i nomi dei comandi e, in
     color cotto, gli shortcut (sotto Shift e Aux) e le incisioni della
